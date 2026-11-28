@@ -721,10 +721,28 @@ fitted model Stage A pins. A tampered hash, or a valid manifest
 from a different freeze, refuses. The validated manifest is a
 cross-check only: the handoff's derived manifest remains the
 operative gate input, so a validated manifest can never override
-the verified Stage A/B binding. The legacy path -- a manifest
-without the handoff flags -- is unchanged (diagnostic use, per
-D-02); the cap of a legacy-only confirmatory disposition at
-INCONCLUSIVE is still open if Lumi wants it.
+the verified Stage A/B binding.
+
+The INCONCLUSIVE cap (Gate E, the follow-up to the restriction):
+when the official analysis runs with only a legacy manifest -- any
+manifest that is not an in-process `AnalysisHandoff` built by
+`build_analysis_handoff` from verified Stage A / Stage B
+artifacts -- the primary disposition is capped at INCONCLUSIVE,
+and the reason (`LEGACY_MANIFEST_CAP_REASON`) is recorded in the
+disposition reasons, so it reaches `width_analysis.json`,
+`primary_result.json` and the stdout report. The gates still run
+and still report, so a capped output shows what the numbers would
+have said. The cap lives in `analyze_records`, the official path,
+not in `analyze_rows`: the decision-rule unit tests call
+`analyze_rows` directly on synthetic rows with fabricated
+manifests (they have no Stage A and cannot build a genuine
+handoff), and the direct-`analyze_rows` dodge is already a
+documented scope limitation -- any production entrypoint must call
+`analyze_records`, never `analyze_rows` directly on runner output.
+No environment variable and no flag switches the cap off, and no
+field a legacy manifest can carry (including a forged
+`kind: "OM-C001-R2/analysis-handoff"` or a `_nova_issued` key)
+lifts it: only the in-process handoff object does.
 
 ### 10.12 Runner-side Stage A/B integration (ACE-GATE-D-02)
 

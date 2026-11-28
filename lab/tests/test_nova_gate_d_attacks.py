@@ -21,6 +21,7 @@ import copy
 import hashlib
 import json
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -35,6 +36,8 @@ from om_lab.analyze_width import (
     A_VALUES,
     BUDGET_B,
     CONFIRMATORY_SEED_PREFIX,
+    HANDOFF_KIND,
+    LEGACY_MANIFEST_CAP_REASON,
     N_VALUES,
     TRAIN_INDEX_MAX,
     _expected_formula_sha256,
@@ -180,14 +183,23 @@ def _run_official(records, manifest=None):
     )
 
 
-# --- Positive control -----------------------------------------------------
+# --- Positive control (migrated for the Gate E cap) ------------------------
 
 
-def test_official_path_passes_on_complete_correct_dataset():
-    """Positive control: the complete correct synthetic population
-    passes every gate and the official path issues PASS. The
-    measurements are fabricated, so this is a pipeline control,
-    not a scientific result."""
+def test_official_path_caps_legacy_manifest_at_inconclusive():
+    """Migrated positive control (Gate E cap): the complete correct
+    synthetic population passes every gate, so the numbers alone
+    would PASS -- but the manifest is a legacy manifest (a plain
+    dict, not a handoff built by build_analysis_handoff), so the
+    official path caps the disposition at INCONCLUSIVE and says
+    why. The gates still report PASS, proving the cap -- not the
+    data -- is the only thing blocking the verdict, and the summary
+    records no verified handoff. A non-INCONCLUSIVE verdict is only
+    reachable through a verified handoff; see the chain test in
+    test_stage_ab_chain_e2e.py for the uncapped side (the synthetic
+    chain's numbers say FAIL there). The measurements are
+    fabricated, so this is a pipeline control, not a scientific
+    result."""
     records = _complete_records()
     summary, rows = _run_official(records)
     assert len(rows) == 2800
@@ -195,8 +207,101 @@ def test_official_path_passes_on_complete_correct_dataset():
     assert summary["verification_gates"]["passed"] is True
     assert summary["reproducibility_gates"]["passed"] is True
     assert summary["fitted_model_gate"]["passed"] is True
-    assert summary["primary_disposition"]["disposition"] == "PASS"
     assert summary["counts"]["n_error_rows"] == 0
+    assert summary["primary_disposition"]["disposition"] == "INCONCLUSIVE"
+    assert LEGACY_MANIFEST_CAP_REASON in summary["primary_disposition"]["reasons"]
+    assert summary["analysis_handoff"] is None
+
+
+# --- Gate E cap: break-it tests -------------------------------------------
+
+
+def test_legacy_manifest_with_forged_handoff_field_still_capped():
+    """Break-it: a legacy manifest carrying forged handoff markers
+    -- kind == HANDOFF_KIND, a "_nova_issued" key, a "handoff" flag,
+    a "verified" flag -- is still a plain dict, not an in-process
+    AnalysisHandoff, so the cap applies. The marker is an attribute
+    on the handoff object, not a key any JSON document can carry,
+    and no field a manifest can name lifts the cap."""
+    records = _complete_records()
+    manifest = _frozen_manifest_for(records)
+    manifest["kind"] = HANDOFF_KIND
+    manifest["_nova_issued"] = True
+    manifest["handoff"] = True
+    manifest["verified"] = True
+    summary, _rows = _run_official(records, manifest)
+    assert summary["reproducibility_gates"]["passed"] is True
+    assert summary["fitted_model_gate"]["passed"] is True
+    assert summary["primary_disposition"]["disposition"] == "INCONCLUSIVE"
+    assert LEGACY_MANIFEST_CAP_REASON in summary["primary_disposition"]["reasons"]
+    assert summary["analysis_handoff"] is None
+
+
+def test_env_vars_do_not_switch_the_cap_off(monkeypatch):
+    """Break-it: no environment variable switches the cap off. Set
+    every plausible-looking bypass variable and run the official
+    path on the PASS-numbers population with a legacy manifest: the
+    disposition is still INCONCLUSIVE with the cap reason. There is
+    no such switch in the code; this test pins that, so a future
+    addition would have to change this test deliberately."""
+    for name in (
+        "OM_ALLOW_LEGACY_CONFIRMATORY",
+        "OM_CAP_OFF",
+        "OM_GATE_E_BYPASS",
+        "OM_LEGACY_MANIFEST_OK",
+        "OM_NO_CAP",
+    ):
+        monkeypatch.setenv(name, "1")
+    records = _complete_records()
+    summary, _rows = _run_official(records)
+    assert summary["primary_disposition"]["disposition"] == "INCONCLUSIVE"
+    assert LEGACY_MANIFEST_CAP_REASON in summary["primary_disposition"]["reasons"]
+
+
+def test_cli_legacy_manifest_with_pass_numbers_is_capped(tmp_path):
+    """Break-it, CLI end to end: a legacy run whose numbers alone
+    would PASS (the complete correct synthetic population, every
+    gate passing) is capped at INCONCLUSIVE by the official
+    command, and the output says why -- in stdout, in
+    width_analysis.json and in primary_result.json. The bypass
+    environment variables are set for the subprocess too, so the
+    CLI cannot be switched off that way either."""
+    records = _complete_records()
+    records_path = tmp_path / "records.jsonl"
+    manifest_path = tmp_path / "freeze.json"
+    _write_jsonl(records_path, records)
+    manifest_path.write_text(
+        json.dumps(_frozen_manifest_for(records)), encoding="utf-8"
+    )
+    env = dict(os.environ)
+    for name in ("OM_ALLOW_LEGACY_CONFIRMATORY", "OM_CAP_OFF", "OM_GATE_E_BYPASS"):
+        env[name] = "1"
+    result = subprocess.run(
+        [
+            sys.executable, "-m", "om_lab.analyze_width",
+            "--records", str(records_path),
+            "--population", "confirmatory",
+            "--reproducibility-manifest", str(manifest_path),
+            "--out-dir", str(tmp_path / "out"),
+        ],
+        cwd=_LAB_DIR,
+        capture_output=True,
+        text=True,
+        timeout=600,
+        env=env,
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert "Primary disposition: INCONCLUSIVE" in result.stdout
+    assert LEGACY_MANIFEST_CAP_REASON in result.stdout
+    analysis = json.loads((tmp_path / "out" / "width_analysis.json").read_text())
+    assert analysis["reproducibility_gates"]["passed"] is True
+    assert analysis["fitted_model_gate"]["passed"] is True
+    assert analysis["primary_disposition"]["disposition"] == "INCONCLUSIVE"
+    assert LEGACY_MANIFEST_CAP_REASON in analysis["primary_disposition"]["reasons"]
+    assert analysis["analysis_handoff"] is None
+    primary = json.loads((tmp_path / "out" / "primary_result.json").read_text())
+    assert primary["disposition"] == "INCONCLUSIVE"
+    assert LEGACY_MANIFEST_CAP_REASON in primary["reasons"]
 
 
 # --- Ace section 5 attacks (Nova-owned) -----------------------------------
