@@ -223,3 +223,180 @@ def test_forged_mismatched_or_unauthorised_links_are_refused(chain, tmp_path):
     assert summary["primary_disposition"]["disposition"] == "INCONCLUSIVE"
     assert any("reproducibility gate not evaluated" in r for r in summary["primary_disposition"]["reasons"])
     assert summary["analysis_handoff"] is None
+
+
+def _held_out_sentinels(chain) -> list[str]:
+    """Distinctive strings drawn from the synthetic test records: the
+    per-instance identity (instance_id, seed_hex) and the per-instance
+    outcome value (y, at full repr precision). A value that appears
+    in an analysis output is a held-out outcome that leaked; an
+    aggregate can coincide with one only by exact float equality,
+    which the sampling below avoids by construction (the sampled
+    rows' y values are not cell means, and the summary carries no
+    per-instance numbers at all). ``decisions`` and ``width`` are
+    deliberately not sentinels: they are small ints that legitimately
+    appear as counts and cell keys in the output."""
+    test_rows = [r for r in wx.read_jsonl(chain.test["results_path"]) if r["split"] == "test"]
+    assert len(test_rows) == 840
+    sampled = [test_rows[i] for i in (0, 100, 200, 300, 400, 500, 600, 700, 800, 839)]
+    sentinels: list[str] = []
+    for row in sampled:
+        sentinels.append(row["instance_id"])
+        sentinels.append(row["seed_hex"])
+        sentinels.append(repr(row["y"]))
+    return sentinels
+
+
+def test_official_handoff_exposes_no_held_out_outcomes(chain, tmp_path, monkeypatch, capsys, caplog):
+    """Gate E item 12 (Nova): the official analysis handoff, run end
+    to end on the synthetic chain, exposes no held-out outcome.
+
+    (a) The analysis sees only what the handoff allows: the
+    summary's handoff echo is exactly the handoff's binding, the
+    gates' inputs are the handoff's values, the analysed rows are
+    exactly the bound records -- and a different records file (the
+    training records, a plausible wrong file) is refused instead of
+    analysed.
+    (b) The handoff is refused when the runner's evidence verdict
+    fails: integrity.passed false, or verification_gate_ready not
+    True, in the test-run manifest or in the combine manifest.
+    (c) No held-out outcome value shows up in any log, summary or
+    exception text: every text surface of the official command --
+    stdout, stderr, the analysis JSON, the primary result, the
+    per-cell CSV, captured logs -- is grepped for sentinel values
+    drawn from the synthetic test records.
+
+    The chain is the same synthetic design as the rest of this
+    module (no registered cell, no real held-out instance). The
+    runner's own setup output is outside this test's scope: the
+    module-scoped chain fixture runs before the test starts, so its
+    logs are not capturable here, and the runner is the producer of
+    the records, not the analysis. The official command's plot files
+    (width_vs_effort.png) encode per-test-row (width, y) points
+    visually and are likewise not greppable as text; they are the
+    command's documented output, not the handoff test's.
+    """
+    sentinels = _held_out_sentinels(chain)
+    handoff = aw.build_analysis_handoff(
+        chain.stage_a, chain.stage_b, test_run_manifest_path=chain.test_manifest,
+        combine_manifest_path=chain.combine_manifest, records_path=chain.records,
+    )
+
+    # (a) The official command, runbook step 6, on the bound records.
+    out = tmp_path / "analysis"
+    monkeypatch.setattr(sys, "argv", [
+        "analyze_width", "--records", str(chain.records), "--population", "confirmatory",
+        "--stage-a", str(chain.stage_a), "--stage-b", str(chain.stage_b),
+        "--test-run-manifest", str(chain.test_manifest), "--combine-manifest", str(chain.combine_manifest),
+        "--out-dir", str(out),
+    ])
+    aw.main()
+    captured = capsys.readouterr()
+    assert "Analysis handoff verified" in captured.out
+    summary = _read_json(out / "width_analysis.json")
+    assert summary["counts"] == {
+        "n_rows": 2800, "n_train": 1960, "n_test": 840,
+        "n_cells_train": 28, "n_cells_test": 28, "n_error_rows": 0,
+    }
+    echo = summary["analysis_handoff"]
+    assert echo is not None
+    for key in ("stage_a_sha256", "stage_b_sha256", "records_sha256",
+                "test_results_sha256", "training_records_sha256"):
+        assert echo[key] == handoff[key], key
+    assert echo["records_bound"] is True
+    assert echo["test_integrity_passed"] is True and echo["test_verification_gate_ready"] is True
+    assert echo["combine_integrity_passed"] is True and echo["combine_verification_gate_ready"] is True
+    # The gates' inputs are the handoff's values, not some other manifest's.
+    # (The handoff's source_sha256 is Stage A's full provenance set;
+    # the gate checks the analysis's own five files against it, so the
+    # assertion is per-file, not whole-dict equality.)
+    assert summary["reproducibility_gates"]["passed"] is True
+    checked_sources = summary["reproducibility_gates"]["checked"]["source_sha256"]
+    assert all(
+        handoff["source_sha256"][name] == digest
+        for name, digest in checked_sources.items()
+    )
+    assert summary["fitted_model_gate"]["passed"] is True
+    assert summary["fitted_model_gate"]["fingerprint"] == handoff["fitted_model_sha256"]
+    assert summary["primary_disposition"]["disposition"] in {"PASS", "FAIL", "INCONCLUSIVE"}
+
+    # (c) Grep every text surface of the official command.
+    surfaces = [
+        captured.out, captured.err, caplog.text,
+        (out / "width_analysis.json").read_text(encoding="utf-8"),
+        (out / "primary_result.json").read_text(encoding="utf-8"),
+        (out / "per_cell.csv").read_text(encoding="utf-8"),
+    ]
+    for sentinel in sentinels:
+        for surface in surfaces:
+            assert sentinel not in surface, f"held-out value leaked: {sentinel!r}"
+
+    # (a, negative) A different records file -- the training records,
+    # a plausible wrong file of the right shape -- is refused, not
+    # analysed, even though the manifests are the authorised ones.
+    with pytest.raises(ValueError, match="differs from the combine manifest"):
+        aw.build_analysis_handoff(
+            chain.stage_a, chain.stage_b, test_run_manifest_path=chain.test_manifest,
+            combine_manifest_path=chain.combine_manifest,
+            records_path=chain.train["results_path"],
+        )
+
+    # (b) The handoff refuses a failed evidence verdict in either
+    # manifest. The manifests are copies, so the shared fixture is
+    # untouched; the failure strings are generic (no instance IDs,
+    # no outcome values), so the refusal itself must not leak either.
+    def _corrupt(manifest_path, key, value):
+        doc = _read_json(manifest_path)
+        doc["integrity"][key] = value
+        doc["integrity"]["failures"] = ["synthetic integrity failure (fixture)"]
+        path = tmp_path / f"corrupt_{manifest_path.name}"
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        return path
+
+    for manifest_path, key, value in (
+        (chain.test_manifest, "passed", False),
+        (chain.test_manifest, "verification_gate_ready", False),
+        (chain.combine_manifest, "passed", False),
+        (chain.combine_manifest, "verification_gate_ready", False),
+    ):
+        corrupt = _corrupt(manifest_path, key, value)
+        kwargs = dict(
+            test_run_manifest_path=corrupt if manifest_path == chain.test_manifest else chain.test_manifest,
+            combine_manifest_path=corrupt if manifest_path == chain.combine_manifest else chain.combine_manifest,
+            records_path=chain.records, deep_training=False,
+        )
+        with pytest.raises(ValueError, match="integrity|verification_gate_ready") as excinfo:
+            aw.build_analysis_handoff(chain.stage_a, chain.stage_b, **kwargs)
+        for sentinel in sentinels:
+            assert sentinel not in str(excinfo.value), f"refusal leaked a held-out value: {sentinel!r}"
+
+    # The restriction (Task 1): the official command accepts a
+    # reproducibility manifest alongside the handoff flags when it
+    # is the frozen record's own manifest, and the analysis still
+    # reaches its disposition on the handoff's binding.
+    stage_a = _read_json(chain.stage_a)
+    fingerprint = aw._fingerprint_from_stored_model(_read_json(chain.model))
+    manifest_path = chain.stage_a.parent / "freeze.json"
+    manifest_path.write_text(json.dumps({
+        "status": "FROZEN",
+        "confirmatory_authorized": True,
+        "environment": stage_a["environment"],
+        "source_sha256": stage_a["source_sha256"],
+        "fitted_model_sha256": fingerprint,
+    }), encoding="utf-8")
+    out2 = tmp_path / "analysis_with_manifest"
+    monkeypatch.setattr(sys, "argv", [
+        "analyze_width", "--records", str(chain.records), "--population", "confirmatory",
+        "--stage-a", str(chain.stage_a), "--stage-b", str(chain.stage_b),
+        "--test-run-manifest", str(chain.test_manifest), "--combine-manifest", str(chain.combine_manifest),
+        "--reproducibility-manifest", str(manifest_path),
+        "--out-dir", str(out2),
+    ])
+    aw.main()
+    captured2 = capsys.readouterr()
+    assert "Reproducibility manifest verified" in captured2.out
+    assert "Analysis handoff verified" in captured2.out
+    summary2 = _read_json(out2 / "width_analysis.json")
+    assert summary2["primary_disposition"]["disposition"] == summary["primary_disposition"]["disposition"]
+    for sentinel in sentinels:
+        assert sentinel not in (out2 / "width_analysis.json").read_text(encoding="utf-8")

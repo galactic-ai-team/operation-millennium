@@ -1269,6 +1269,38 @@ def _resolve_under(base: Path, rel: object) -> Path | None:
     return resolved
 
 
+def _fingerprint_from_stage_a(stage_a: dict, stage_a_path: str | Path) -> str:
+    """``fit_fingerprint`` of the M0/M1 fit a Stage A record pins.
+
+    Reads the fitted-model file Stage A names (refusing escapes
+    from the freeze directory), checks its whole-file hash against
+    Stage A, and fingerprints the stored coefficients. Raises
+    ``ValueError`` on any missing or mismatched piece: a Stage A
+    record that does not pin a verifiable fitted model cannot
+    validate a manifest or derive a handoff.
+    """
+    if not isinstance(stage_a, dict):
+        raise ValueError("the frozen Stage A record is not an object")
+    model = stage_a.get("model")
+    if not isinstance(model, dict):
+        raise ValueError("the frozen Stage A record has no model entry")
+    model_rel = model.get("path")
+    model_sha = model.get("sha256")
+    if not isinstance(model_sha, str) or not _is_sha256(model_sha):
+        raise ValueError("the frozen Stage A record has no fitted-model file hash")
+    model_path = _resolve_under(Path(stage_a_path).parent, model_rel)
+    if model_path is None or not model_path.is_file():
+        raise ValueError("fitted model file is missing or escapes the freeze directory")
+    model_bytes = model_path.read_bytes()
+    if hashlib.sha256(model_bytes).hexdigest() != model_sha:
+        raise ValueError("fitted model file hash differs from Stage A (a frozen coefficient was changed)")
+    try:
+        model_doc = json.loads(model_bytes.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise ValueError(f"fitted model file is not valid JSON: {exc}") from exc
+    return _fingerprint_from_stored_model(model_doc)
+
+
 def _require_integrity(manifest: dict, *, which: str) -> dict:
     """Require the runner's evidence verdict in a manifest (D02-R3).
 
@@ -1399,18 +1431,7 @@ def build_analysis_handoff(
     # The fingerprint is derived from the verified fitted-model file,
     # whose bytes Stage A pins (whole-file hash) and whose content the
     # deep check recomputed from the frozen training records.
-    model_rel = stage_a["model"]["path"]
-    model_path = _resolve_under(stage_a_path.parent, model_rel)
-    if model_path is None or not model_path.is_file():
-        raise ValueError("fitted model file is missing or escapes the freeze directory")
-    model_bytes = model_path.read_bytes()
-    if hashlib.sha256(model_bytes).hexdigest() != stage_a["model"]["sha256"]:
-        raise ValueError("fitted model file hash differs from Stage A (a frozen coefficient was changed)")
-    try:
-        model_doc = json.loads(model_bytes.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError) as exc:
-        raise ValueError(f"fitted model file is not valid JSON: {exc}") from exc
-    fingerprint = _fingerprint_from_stored_model(model_doc)
+    fingerprint = _fingerprint_from_stage_a(stage_a, stage_a_path)
 
     # The authorized test-run output: the run manifest must name this
     # authorization and this schedule, and carry the output hash.
@@ -1555,6 +1576,84 @@ def build_analysis_handoff(
     # here, from verified artifacts, is echoed as verified.
     handoff._nova_issued = True
     return handoff
+
+
+def validate_reproducibility_manifest_against_stage_a(
+    manifest_path: str | Path,
+    stage_a_path: str | Path,
+) -> dict:
+    """Refuse a reproducibility manifest that is not the frozen record's.
+
+    The --reproducibility-manifest restriction (Gate E follow-up to
+    D02-R3): when a manifest is offered alongside the official
+    Stage A/B handoff, it must be the frozen record's own manifest.
+    Two checks, both required:
+
+    1. **Path.** The manifest file must resolve inside the directory
+       containing ``freeze_stage_a.json``. A file elsewhere -- or a
+       symlink inside the directory pointing out -- is outside the
+       frozen Stage A record, whatever its contents say.
+    2. **Hashes.** The manifest's ``source_sha256`` and
+       ``environment`` must equal Stage A's, and its
+       ``fitted_model_sha256`` must equal the ``fit_fingerprint`` of
+       the fitted model Stage A pins. A tampered hash, or a valid
+       manifest from a different freeze (different code, environment
+       or fit), refuses.
+
+    Raises ``ValueError`` on any failure. Returns the loaded manifest
+    on success. The returned manifest is a cross-check only: the
+    caller still uses the handoff's derived manifest as the operative
+    gate input, so a validated manifest can never override the
+    verified Stage A/B binding. This function checks the manifest
+    against the Stage A record *as given*; verifying that the record
+    itself is genuine is ``build_analysis_handoff``'s job (it runs
+    immediately after in the official command), not this one's.
+    """
+    # Local import: freeze imports this module lazily (see
+    # freeze.fitted_model_document), so a top-level import would cycle.
+    from om_lab import freeze
+
+    stage_a_path = Path(stage_a_path)
+    manifest_path = Path(manifest_path)
+    freeze_dir = stage_a_path.resolve().parent
+    resolved = manifest_path.resolve()
+    try:
+        resolved.relative_to(freeze_dir)
+    except ValueError:
+        raise ValueError(
+            "reproducibility manifest refused: the manifest file "
+            f"{manifest_path} is outside the frozen Stage A record "
+            f"(it resolves to {resolved}, outside {freeze_dir})"
+        ) from None
+    try:
+        _, stage_a = freeze.load_json_strict(stage_a_path)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"cannot read the frozen Stage A record: {exc}") from exc
+    if not isinstance(stage_a, dict):
+        raise ValueError("the frozen Stage A record is not an object")
+    for key in ("source_sha256", "environment"):
+        if not isinstance(stage_a.get(key), dict):
+            raise ValueError(
+                f"the frozen Stage A record has no {key} to check against"
+            )
+    try:
+        _, manifest = freeze.load_json_strict(manifest_path)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"cannot read the reproducibility manifest: {exc}") from exc
+    fingerprint = _fingerprint_from_stage_a(stage_a, stage_a_path)
+    problems: list[str] = []
+    if manifest.get("source_sha256") != stage_a["source_sha256"]:
+        problems.append("source hashes differ from the frozen Stage A record")
+    if manifest.get("environment") != stage_a["environment"]:
+        problems.append("environment differs from the frozen Stage A record")
+    if manifest.get("fitted_model_sha256") != fingerprint:
+        problems.append("fitted model hash differs from the frozen Stage A record")
+    if problems:
+        raise ValueError(
+            "reproducibility manifest refused (hashes do not match the "
+            "frozen Stage A record): " + "; ".join(problems)
+        )
+    return manifest
 
 
 def _handoff_summary(manifest: dict | None) -> dict | None:
@@ -2568,9 +2667,14 @@ def main() -> None:
         help="Runner freeze manifest JSON to check the reproducibility "
         "gate against (Section 3.10). Without it, the gate is "
         "unevaluated and a confirmatory disposition is INCONCLUSIVE. "
-        "Legacy / diagnostic path: the official confirmatory command "
-        "uses --stage-a / --stage-b / --test-run-manifest / "
-        "--combine-manifest instead (ACE-GATE-D-02).",
+        "With the Stage A/B handoff flags it is validated against the "
+        "frozen Stage A record (it must live inside the freeze "
+        "directory and its source, environment and fitted-model "
+        "hashes must match); a mismatch refuses the analysis. "
+        "Without the handoff flags it is the legacy / diagnostic "
+        "path: the official confirmatory command uses --stage-a / "
+        "--stage-b / --test-run-manifest / --combine-manifest "
+        "(ACE-GATE-D-02).",
     )
     parser.add_argument(
         "--stage-a", type=str, default=None,
@@ -2632,9 +2736,17 @@ def main() -> None:
                     "--test-run-manifest and --combine-manifest together"
                 )
             if args.reproducibility_manifest:
-                parser.error(
-                    "confirmatory analysis takes either the Stage A/B "
-                    "handoff or --reproducibility-manifest, not both"
+                # The manifest is validated against the frozen Stage A
+                # record and refused on any mismatch; the handoff's
+                # derived manifest remains the operative gate input, so
+                # a validated manifest can never override the verified
+                # Stage A/B binding.
+                validate_reproducibility_manifest_against_stage_a(
+                    args.reproducibility_manifest, args.stage_a
+                )
+                print(
+                    "Reproducibility manifest verified against the "
+                    f"frozen Stage A record: {args.reproducibility_manifest}"
                 )
             repro_manifest = build_analysis_handoff(
                 args.stage_a, args.stage_b,
