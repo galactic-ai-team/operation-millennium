@@ -2264,6 +2264,21 @@ def validate_population_identity(records: list[dict], population: str) -> dict:
     }
 
 
+#: Reason recorded when the Gate E cap applies (see
+#: :func:`analyze_records`): a confirmatory disposition from a legacy
+#: reproducibility manifest -- one not produced by
+#: :func:`build_analysis_handoff` in the same process -- is capped at
+#: INCONCLUSIVE. The cap is a property of the official path, not of
+#: the numbers: the gates still run and still report, so a capped
+#: output shows exactly which verdict the numbers would have given.
+LEGACY_MANIFEST_CAP_REASON = (
+    "legacy reproducibility manifest: no verified Stage A/B handoff, "
+    "so the confirmatory disposition is capped at INCONCLUSIVE "
+    "(Gate E); a PASS or FAIL needs the official handoff "
+    "(--stage-a / --stage-b / --test-run-manifest / --combine-manifest)"
+)
+
+
 def analyze_records(
     records: list[dict],
     population: str,
@@ -2287,6 +2302,24 @@ def analyze_records(
     :func:`records_to_rows` remain available for exploratory data
     (pilot, synthetic, legacy records), but they are not the
     official confirmatory path.
+
+    Gate E cap: for the confirmatory population, a legacy
+    reproducibility manifest -- any manifest that is not an
+    in-process :class:`AnalysisHandoff` built by
+    :func:`build_analysis_handoff` from verified Stage A / Stage B
+    artifacts -- caps the primary disposition at INCONCLUSIVE, and
+    the reason is recorded in the output (it reaches
+    ``width_analysis.json``, ``primary_result.json`` and the stdout
+    report through the disposition reasons). The gates still run
+    and still report, so the capped output shows what the numbers
+    would have said. The cap lives here, in the official path, not
+    in :func:`analyze_rows`: the decision-rule unit tests call
+    :func:`analyze_rows` directly on synthetic rows with fabricated
+    manifests (they have no Stage A and cannot build a genuine
+    handoff), and the direct-``analyze_rows`` dodge is already a
+    documented scope limitation -- any production entrypoint must
+    call :func:`analyze_records`, never :func:`analyze_rows`
+    directly on runner output.
     """
     n_error_raw = count_error_records(records)
     for rec in records:
@@ -2302,6 +2335,17 @@ def analyze_records(
         reproducibility_manifest=reproducibility_manifest,
         n_error_rows_excluded=n_error_raw,
     )
+    if (
+        population == "confirmatory"
+        and reproducibility_manifest is not None
+        and not isinstance(reproducibility_manifest, AnalysisHandoff)
+    ):
+        summary["primary_disposition"] = {
+            **summary["primary_disposition"],
+            "disposition": "INCONCLUSIVE",
+            "reasons": summary["primary_disposition"]["reasons"]
+            + [LEGACY_MANIFEST_CAP_REASON],
+        }
     return summary, rows
 
 

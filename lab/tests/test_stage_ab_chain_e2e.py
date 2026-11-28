@@ -400,3 +400,77 @@ def test_official_handoff_exposes_no_held_out_outcomes(chain, tmp_path, monkeypa
     assert summary2["primary_disposition"]["disposition"] == summary["primary_disposition"]["disposition"]
     for sentinel in sentinels:
         assert sentinel not in (out2 / "width_analysis.json").read_text(encoding="utf-8")
+
+
+def _legacy_manifest_for_chain(chain) -> dict:
+    """A legacy manifest that is valid for the chain's records: FROZEN
+    and authorized, current source hashes and numpy, and the fitted-
+    model fingerprint of the chain's own training rows. It passes
+    every gate, so the only thing that can block its verdict is the
+    Gate E cap -- which is exactly what the positive control checks."""
+    rep = aw._reproducibility("confirmatory")
+    rows = aw.records_to_rows(wx.read_jsonl(chain.records))
+    train = [r for r in rows if r["split"] == "train"]
+    return {
+        "status": "FROZEN",
+        "confirmatory_authorized": True,
+        "environment": {"packages": {"numpy": rep["numpy_version"]}},
+        "source_sha256": dict(rep["source_file_sha256"]),
+        "fitted_model_sha256": aw.fit_fingerprint(aw.fit_m0_m1(train)),
+    }
+
+
+def test_non_inconclusive_verdict_only_through_verified_handoff(chain, tmp_path, monkeypatch, capsys):
+    """Migrated positive control (Gate E cap): a non-INCONCLUSIVE
+    verdict is only reachable through a verified handoff.
+
+    The synthetic chain's numbers say FAIL (the width signal does
+    not beat the cell-mean baseline on this synthetic design -- a
+    property of the synthetic data, not of the cap). Through the
+    verified handoff the official command reports that FAIL: the
+    numbers' verdict, uncapped, with no cap reason. Through a
+    legacy manifest that is valid for the same records -- every gate
+    passes -- the official command reports INCONCLUSIVE with the
+    cap reason. The cap, not the data, is the difference between
+    the two runs. (The PASS side of the property is the D-01
+    fabricated population, whose numbers alone would PASS but which
+    the legacy path caps; see
+    test_nova_gate_d_attacks.py::test_official_path_caps_legacy_manifest_at_inconclusive.)
+    """
+    # Handoff path: the numbers' verdict, uncapped.
+    out = tmp_path / "handoff_analysis"
+    monkeypatch.setattr(sys, "argv", [
+        "analyze_width", "--records", str(chain.records), "--population", "confirmatory",
+        "--stage-a", str(chain.stage_a), "--stage-b", str(chain.stage_b),
+        "--test-run-manifest", str(chain.test_manifest), "--combine-manifest", str(chain.combine_manifest),
+        "--out-dir", str(out),
+    ])
+    aw.main()
+    captured = capsys.readouterr()
+    assert "Analysis handoff verified" in captured.out
+    summary = _read_json(out / "width_analysis.json")
+    assert summary["primary_disposition"]["disposition"] == "FAIL"
+    assert aw.LEGACY_MANIFEST_CAP_REASON not in summary["primary_disposition"]["reasons"]
+    assert summary["analysis_handoff"] is not None
+
+    # Legacy path, same records, valid legacy manifest: capped.
+    manifest_path = tmp_path / "legacy_freeze.json"
+    manifest_path.write_text(json.dumps(_legacy_manifest_for_chain(chain)), encoding="utf-8")
+    out2 = tmp_path / "legacy_analysis"
+    monkeypatch.setattr(sys, "argv", [
+        "analyze_width", "--records", str(chain.records), "--population", "confirmatory",
+        "--reproducibility-manifest", str(manifest_path),
+        "--out-dir", str(out2),
+    ])
+    aw.main()
+    captured2 = capsys.readouterr()
+    assert "Analysis handoff verified" not in captured2.out
+    summary2 = _read_json(out2 / "width_analysis.json")
+    assert summary2["integrity_gates"]["passed"] is True
+    assert summary2["verification_gates"]["passed"] is True
+    assert summary2["reproducibility_gates"]["passed"] is True
+    assert summary2["fitted_model_gate"]["passed"] is True
+    assert summary2["primary_disposition"]["disposition"] == "INCONCLUSIVE"
+    assert aw.LEGACY_MANIFEST_CAP_REASON in summary2["primary_disposition"]["reasons"]
+    assert summary2["analysis_handoff"] is None
+    assert aw.LEGACY_MANIFEST_CAP_REASON in captured2.out
