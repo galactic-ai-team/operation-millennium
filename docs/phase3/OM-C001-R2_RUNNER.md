@@ -708,6 +708,24 @@ disposition at INCONCLUSIVE unless the manifest came from
 `build_analysis_handoff` in the same process, and record the route
 in `primary_result.json`) remains a separate follow-up.
 
+The `--reproducibility-manifest` restriction (Gate E follow-up):
+when a manifest is offered alongside the official Stage A/B
+handoff, `validate_reproducibility_manifest_against_stage_a`
+refuses it unless it is the frozen record's own manifest. The file
+must resolve inside the directory containing `freeze_stage_a.json`
+-- a wrong path, or a symlink inside the directory pointing out,
+is outside the frozen Stage A record -- and its `source_sha256`
+and `environment` must equal Stage A's, and its
+`fitted_model_sha256` must equal the `fit_fingerprint` of the
+fitted model Stage A pins. A tampered hash, or a valid manifest
+from a different freeze, refuses. The validated manifest is a
+cross-check only: the handoff's derived manifest remains the
+operative gate input, so a validated manifest can never override
+the verified Stage A/B binding. The legacy path -- a manifest
+without the handoff flags -- is unchanged (diagnostic use, per
+D-02); the cap of a legacy-only confirmatory disposition at
+INCONCLUSIVE is still open if Lumi wants it.
+
 ### 10.12 Runner-side Stage A/B integration (ACE-GATE-D-02)
 
 Author: Claude (Stage A/B integration on the execution side). Base: `dev` @ `2c45258`.

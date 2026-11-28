@@ -575,9 +575,11 @@ def test_cli_handoff_refused_on_tampered_stage_a(case, tmp_path, monkeypatch):
     assert not (tmp_path / "out" / "width_analysis.json").exists()
 
 
-def test_cli_handoff_and_legacy_manifest_mixed_refused(case, tmp_path, monkeypatch):
-    """CLI wiring: the handoff flags and --reproducibility-manifest
-    cannot be combined."""
+def test_cli_handoff_with_outside_manifest_refused(case, tmp_path, monkeypatch):
+    """CLI wiring: a reproducibility manifest offered with the handoff
+    flags must be the frozen record's own manifest. This one lives
+    outside the freeze directory, so the official command refuses it
+    (Gate E restriction) before the handoff is built."""
     inputs = _handoff_inputs(case, tmp_path)
     argv = [
         "analyze_width", "--records", str(inputs["combined_path"]),
@@ -589,5 +591,6 @@ def test_cli_handoff_and_legacy_manifest_mixed_refused(case, tmp_path, monkeypat
         "--reproducibility-manifest", str(tmp_path / "freeze.json"),
         "--out-dir", str(tmp_path / "out"),
     ]
-    with pytest.raises(SystemExit):
+    with pytest.raises(ValueError, match="outside the frozen Stage A record"):
         _run_cli_main(monkeypatch, argv)
+    assert not (tmp_path / "out" / "width_analysis.json").exists()
