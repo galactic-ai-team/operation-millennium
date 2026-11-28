@@ -105,5 +105,5 @@ def test_measure_fixture_F5_shape():
     assert m["n_vertices"] == 13
     assert m["n_edges"] == 19
     assert m["n_bridges"] == 3  # K_{1,3} star edges
-    assert m["n_components"] == 5  # K4, K5, and 3 star-leaves
+    assert m["n_components"] == 6  # K4, K5, star centre, and 3 star-leaves
     assert m["whole"]["status"] == "UNSAT"
