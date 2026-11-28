@@ -24,6 +24,7 @@ if str(_LAB_DIR) not in sys.path:
     sys.path.insert(0, str(_LAB_DIR))
 
 from om_lab.tseitin_bridge_fixtures import (
+    ALL_FIXTURES,
     gemini_F1_star_K1_5_root_leaf,
     gemini_F5_disconnected_K1_3_K4sat_K5unsat,
     own_parallel_pair,
@@ -107,3 +108,60 @@ def test_measure_fixture_F5_shape():
     assert m["n_bridges"] == 3  # K_{1,3} star edges
     assert m["n_components"] == 6  # K4, K5, star centre, and 3 star-leaves
     assert m["whole"]["status"] == "UNSAT"
+
+
+def test_measure_fixture_F5_per_component_statuses():
+    # The name claims K4 SAT and K5 UNSAT; the per-component solver
+    # statuses must match the charge parity, not just the whole verdict.
+    name, g, charges = gemini_F5_disconnected_K1_3_K4sat_K5unsat()
+    m = measure_fixture(name, g, charges)
+    by_vertices = {
+        tuple(c["vertices"]): c for c in m["per_component"]
+    }
+    assert by_vertices[(4, 5, 6, 7)]["refutation"]["status"] == "SAT"
+    assert by_vertices[(8, 9, 10, 11, 12)]["refutation"]["status"] == "UNSAT"
+    # The star centre is a degenerate singleton with odd charge: its
+    # internal CNF is the empty clause, so there is no solver run.
+    assert by_vertices[(0,)]["degenerate_empty_cnf"] is True
+    assert by_vertices[(0,)]["internal_charge_sum"] == 1
+    assert by_vertices[(0,)]["refutation"] is None
+
+
+def test_measure_fixture_F4_per_component_statuses():
+    from om_lab.tseitin_bridge_fixtures import gemini_F4_branching_K4_K3_B3_sing_B2
+    name, g, charges = gemini_F4_branching_K4_K3_B3_sing_B2()
+    m = measure_fixture(name, g, charges)
+    by_vertices = {
+        tuple(c["vertices"]): c for c in m["per_component"]
+    }
+    assert by_vertices[(0, 1, 2, 3)]["refutation"]["status"] == "SAT"
+    assert by_vertices[(4, 5, 6)]["refutation"]["status"] == "UNSAT"
+    assert by_vertices[(7, 8)]["refutation"]["status"] == "UNSAT"
+    assert by_vertices[(10, 11)]["refutation"]["status"] == "UNSAT"
+    assert by_vertices[(9,)]["degenerate_empty_cnf"] is True
+    assert by_vertices[(9,)]["internal_charge_sum"] == 0
+
+
+def test_measure_fixture_star_whole_proof_empty():
+    # F1 is UNSAT by unit propagation at decision level 0 (the leaf
+    # units force every edge variable, falsifying the centre clause),
+    # so Glucose4 records no proof lines. drat_lines == 0 means "no
+    # proof lines recorded", not a zero-line refutation; the
+    # proof_empty flag says so explicitly (module caveat 3).
+    name, g, charges = gemini_F1_star_K1_5_root_leaf()
+    m = measure_fixture(name, g, charges)
+    assert m["whole"]["status"] == "UNSAT"
+    assert m["whole"]["drat_lines"] == 0
+    assert m["whole"]["proof_empty"] is True
+    assert m["whole"]["n_decisions"] == 0
+
+
+@pytest.mark.parametrize("fixture_fn", ALL_FIXTURES)
+def test_all_fixtures_solver_matches_parity(fixture_fn):
+    # Independent cross-check for every fixture: the solver's verdict
+    # on the whole encoded CNF must match the parity criterion.
+    from om_lab.tseitin_multigraph import is_parity_satisfiable_multigraph
+    name, g, charges = fixture_fn()
+    m = measure_fixture(name, g, charges)
+    expected = "SAT" if is_parity_satisfiable_multigraph(g, charges) else "UNSAT"
+    assert m["whole"]["status"] == expected, name

@@ -694,6 +694,20 @@ runner's `integrity_report` is the authoritative evidence check (Stage
 A already re-derives it on the training side in
 `verify_training_artifacts`).
 
+The summary's `analysis_handoff` echo is gated on an in-process
+marker, not on the `kind` string. `build_analysis_handoff` returns
+an `AnalysisHandoff` (a `dict` subclass) carrying a `_nova_issued`
+attribute; a plain dict loaded from a JSON file -- even one carrying
+`kind: "OM-C001-R2/analysis-handoff"` -- is not echoed as verified,
+and a JSON round-trip of a genuine handoff loses the marker by
+design, so the summary treats it as a forgery. This closes the
+forged-kind hole in the echo only: a hand-written manifest still
+drives the gates as a legacy manifest, and the full
+`--reproducibility-manifest` restriction (cap a confirmatory
+disposition at INCONCLUSIVE unless the manifest came from
+`build_analysis_handoff` in the same process, and record the route
+in `primary_result.json`) remains a separate follow-up.
+
 ### 10.12 Runner-side Stage A/B integration (ACE-GATE-D-02)
 
 Author: Claude (Stage A/B integration on the execution side). Base: `dev` @ `2c45258`.

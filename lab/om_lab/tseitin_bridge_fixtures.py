@@ -175,7 +175,6 @@ def own_chain_of_K4s_2() -> tuple[str, MultiGraph, tuple[int, ...]]:
         (0, 4),  # bridge
     ]
     graph = MultiGraph(8, tuple(edges))
-    charges = (0, 0, 0, 0, 0, 0, 0, 0)
     # odd charge needed for UNSAT.  Put it on vertex 0.
     charges = (1, 0, 0, 0, 0, 0, 0, 0)
     return "own_chain_of_K4s_2", graph, charges

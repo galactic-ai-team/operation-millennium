@@ -30,6 +30,7 @@ from om_lab.tseitin_bridge_fixtures import (
 )
 from om_lab.tseitin_multigraph import (
     is_parity_satisfiable_multigraph,
+    parity_obstruction_multigraph,
 )
 
 
@@ -97,13 +98,52 @@ def test_gemini_F5_shape_and_disconnection():
     assert g.n_vertices == 13
     assert len(g.edges) == 19
     bt = build_bridge_tree(g)
-    # All edges are bridges (no internal structure inside K_{1,3},
-    # K_4, K_5 as separate components?  No — K_4 and K_5 have cycles,
-    # so no bridges within them; only K_{1,3} has bridges.  Verify:
+    # Only the K_{1,3} star edges are bridges (K4 and K5 have cycles,
+    # so no bridges within them).
     assert bt.n_bridges() == 3  # only the K_{1,3} star edges
+    assert bt.n_components() == 6  # star centre + 3 leaves, K4, K5
     assert bt.is_connected() is False
     # Overall UNSAT (two odd components); K4 is SAT.
     assert not is_parity_satisfiable_multigraph(g, charges)
+
+
+def test_gemini_F5_per_component_labels():
+    # The fixture's name claims K4 SAT and K5 UNSAT alongside the UNSAT
+    # star; no earlier test checked the per-component labels, only the
+    # whole-graph verdict. A connected component is UNSAT iff its total
+    # charge is odd.
+    name, g, charges = gemini_F5_disconnected_K1_3_K4sat_K5unsat()
+    obs = parity_obstruction_multigraph(g, charges)
+    by_vertices = {frozenset(c) for c in obs}
+    assert by_vertices == {frozenset({0, 1, 2, 3}), frozenset({8, 9, 10, 11, 12})}
+    # The K4 component {4,5,6,7} has even charge: SAT.
+    assert frozenset({4, 5, 6, 7}) not in by_vertices
+    # Same labels at the 2-edge-component level: the star splits into
+    # its centre (odd) and three leaves (even); K4 and K5 stay whole.
+    bt = build_bridge_tree(g)
+    odd_2ec = {
+        comp for comp in bt.components
+        if sum(charges[v] for v in comp) % 2 == 1
+    }
+    assert odd_2ec == {frozenset({0}), frozenset({8, 9, 10, 11, 12})}
+
+
+def test_gemini_F4_per_component_labels():
+    # F4 is connected, so the parity obstruction is the whole graph;
+    # the per-piece labels live at the 2-edge-component level. K3
+    # {4,5,6}, B3 {7,8} and B2 {10,11} are odd; K4 and the singleton
+    # {9} are even.
+    name, g, charges = gemini_F4_branching_K4_K3_B3_sing_B2()
+    bt = build_bridge_tree(g)
+    odd_2ec = {
+        comp for comp in bt.components
+        if sum(charges[v] for v in comp) % 2 == 1
+    }
+    assert odd_2ec == {
+        frozenset({4, 5, 6}),
+        frozenset({7, 8}),
+        frozenset({10, 11}),
+    }
 
 
 def test_own_parallel_pair_shape():
@@ -137,4 +177,27 @@ def test_own_disconnected_three_stars():
     assert bt.n_components() == 9
     assert bt.n_bridges() == 6
     assert bt.is_connected() is False
+    assert not is_parity_satisfiable_multigraph(g, charges)
+
+
+def test_own_chain_of_K4s_2_shape():
+    from om_lab.tseitin_bridge_fixtures import own_chain_of_K4s_2
+    name, g, charges = own_chain_of_K4s_2()
+    assert g.n_vertices == 8
+    assert len(g.edges) == 13  # 6 + 6 + 1 bridge
+    bt = build_bridge_tree(g)
+    assert bt.n_components() == 2
+    assert bt.n_bridges() == 1
+    assert bt.is_connected() is True
+    assert not is_parity_satisfiable_multigraph(g, charges)
+
+
+def test_own_star_K1_5_shape():
+    from om_lab.tseitin_bridge_fixtures import own_star_K1_5
+    name, g, charges = own_star_K1_5()
+    assert g.n_vertices == 6
+    assert len(g.edges) == 5
+    bt = build_bridge_tree(g)
+    assert bt.n_components() == 6
+    assert bt.n_bridges() == 5
     assert not is_parity_satisfiable_multigraph(g, charges)

@@ -106,3 +106,44 @@ def test_parallel_pair_is_single_component():
     bt = build_bridge_tree(g)
     assert bt.n_components() == 1
     assert bt.n_bridges() == 0
+
+
+def test_long_path_no_recursion_limit():
+    # find_bridges used to be recursive: a path of 1500 vertices
+    # raised RecursionError (default limit 1000). The DFS is now
+    # iterative.
+    n = 1500
+    g = MultiGraph(n, tuple((i, i + 1) for i in range(n - 1)))
+    assert find_bridges(g) == frozenset(range(n - 1))
+    assert build_bridge_tree(g).n_components() == n
+
+
+def _brute_force_bridges(graph):
+    """Edge e is a bridge iff removing it increases #components."""
+    from om_lab.tseitin_multigraph import connected_components
+
+    base = len(connected_components(graph))
+    out = set()
+    for ei in range(len(graph.edges)):
+        rest = [e for j, e in enumerate(graph.edges) if j != ei]
+        rest_graph = MultiGraph(graph.n_vertices, tuple(rest))
+        if len(connected_components(rest_graph)) > base:
+            out.add(ei)
+    return frozenset(out)
+
+
+def test_find_bridges_matches_brute_force_random():
+    import random
+
+    rng = random.Random(20261128)
+    for _ in range(100):
+        n = rng.randint(2, 7)
+        m = rng.randint(0, 10)
+        edges = []
+        for _ in range(m):
+            u, v = rng.randrange(n), rng.randrange(n)
+            while u == v:
+                v = rng.randrange(n)
+            edges.append((min(u, v), max(u, v)))
+        g = MultiGraph(n, tuple(edges))
+        assert find_bridges(g) == _brute_force_bridges(g), g

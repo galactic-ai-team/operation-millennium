@@ -21,6 +21,7 @@ Claim levels
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Iterator
 
 from .tseitin_multigraph import MultiGraph
 
@@ -40,6 +41,11 @@ def find_bridges(graph: MultiGraph) -> frozenset[int]:
     a *parallel* edge to the parent has a different id and is treated
     as a back edge — correctly preventing it from being classified as
     a bridge.
+
+    The DFS is iterative (explicit stack of frames), so a graph whose
+    DFS path is deeper than Python's recursion limit still works: the
+    recursive form raised ``RecursionError`` on a path of 1500
+    vertices.
     """
     n = graph.n_vertices
     adj: list[list[tuple[int, int]]] = [[] for _ in range(n)]
@@ -49,26 +55,43 @@ def find_bridges(graph: MultiGraph) -> frozenset[int]:
 
     disc = [-1] * n
     low = [0] * n
-    timer = [0]
+    timer = 0
     bridges: set[int] = set()
 
-    def dfs(u: int, parent_edge: int) -> None:
-        disc[u] = low[u] = timer[0]
-        timer[0] += 1
-        for v, eid in adj[u]:
-            if eid == parent_edge:
-                continue
-            if disc[v] == -1:
-                dfs(v, eid)
-                low[u] = min(low[u], low[v])
-                if low[v] > disc[u]:
-                    bridges.add(eid)
-            else:
+    for start in range(n):
+        if disc[start] != -1:
+            continue
+        disc[start] = low[start] = timer
+        timer += 1
+        # Frame: (vertex, parent edge id, adjacency iterator). The
+        # iterator is stateful: re-entering the frame resumes where
+        # the previous scan stopped, so each adjacency entry is
+        # processed exactly once.
+        stack: list[tuple[int, int, Iterator[tuple[int, int]]]] = [
+            (start, -1, iter(adj[start]))
+        ]
+        while stack:
+            u, parent_edge, it = stack[-1]
+            descended = False
+            for v, eid in it:
+                if eid == parent_edge:
+                    continue
+                if disc[v] == -1:
+                    disc[v] = low[v] = timer
+                    timer += 1
+                    stack.append((v, eid, iter(adj[v])))
+                    descended = True
+                    break
                 low[u] = min(low[u], disc[v])
-
-    for u in range(n):
-        if disc[u] == -1:
-            dfs(u, -1)
+            if descended:
+                continue
+            # Frame exhausted: propagate to the parent.
+            stack.pop()
+            if stack:
+                parent_u, _, _ = stack[-1]
+                low[parent_u] = min(low[parent_u], low[u])
+                if low[u] > disc[parent_u]:
+                    bridges.add(parent_edge)
     return frozenset(bridges)
 
 
