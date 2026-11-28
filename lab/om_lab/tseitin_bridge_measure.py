@@ -23,6 +23,17 @@ Two caveats stated up front and repeated in the report:
    forced UNSAT by the boundary condition.  So the whole / sum ratio
    reported below is a *naive* baseline, not the sum of 8.2's
    per-component refutation sizes.
+3. **An empty solver proof is reported as ``drat_lines == 0``.**
+   When the solver finds UNSAT by unit propagation at decision level
+   0 (no decisions, no learned lemmas -- as in every star fixture,
+   whose leaves force all edge variables), Glucose4's ``get_proof()``
+   returns ``[]``.  ``drat_lines == 0`` therefore means "the solver
+   recorded no proof lines", not "a zero-line refutation exists", and
+   it is not comparable to a component's positive line count.  The
+   ``proof_empty`` field flags exactly this case.  For fixtures whose
+   2-edge components are all singletons the naive baseline is vacuous
+   in any case (every component degenerate, sum 0, min ``None``), so
+   no flag can fire for them.
 
 Claim levels
 ------------
@@ -63,6 +74,10 @@ def measure_refutation(
     * ``status`` -- ``"SAT"`` / ``"UNSAT"`` / ``None`` (solver failure).
     * ``drat_lines`` -- number of proof items from ``get_proof()`` when
       the instance is UNSAT and proof output is available, else ``None``.
+      ``0`` means the solver's proof list was empty (UNSAT found by
+      unit propagation at decision level 0; see module caveat 3).
+    * ``proof_empty`` -- ``True`` exactly when the instance is UNSAT,
+      proof output was available, and the proof list was empty.
     * ``n_decisions`` / ``n_conflicts`` / ``n_propagations`` --
       solver statistics, else ``None``.
     * ``n_vars`` / ``n_clauses`` -- the CNF shape.
@@ -76,6 +91,7 @@ def measure_refutation(
         return {
             "status": None,
             "drat_lines": None,
+            "proof_empty": False,
             "n_decisions": None,
             "n_conflicts": None,
             "n_propagations": None,
@@ -101,6 +117,7 @@ def measure_refutation(
         return {
             "status": None,
             "drat_lines": None,
+            "proof_empty": False,
             "n_decisions": None,
             "n_conflicts": None,
             "n_propagations": None,
@@ -118,6 +135,7 @@ def measure_refutation(
     result = {
         "status": "SAT" if sat else "UNSAT",
         "drat_lines": None,
+        "proof_empty": False,
         "n_decisions": stats.get("decisions"),
         "n_conflicts": stats.get("conflicts"),
         "n_propagations": stats.get("propagations"),
@@ -130,6 +148,10 @@ def measure_refutation(
             proof = solver.get_proof()
             if proof is not None:
                 result["drat_lines"] = len(proof)
+                # An empty proof list is not a zero-line refutation:
+                # the solver found UNSAT by unit propagation before
+                # learning anything (module caveat 3).
+                result["proof_empty"] = len(proof) == 0
         except Exception:
             pass
     solver.delete()

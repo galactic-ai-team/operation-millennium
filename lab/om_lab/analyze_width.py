@@ -1168,6 +1168,23 @@ def reproducibility_gates(frozen: dict | None) -> dict:
 HANDOFF_KIND = "OM-C001-R2/analysis-handoff"
 
 
+class AnalysisHandoff(dict):
+    """A handoff dict produced by :func:`build_analysis_handoff`.
+
+    The ``_nova_issued`` attribute (not a dict key, so it never
+    appears in JSON output) marks a dict that was built in this
+    process from verified Stage A / Stage B artifacts. A plain dict
+    loaded from a JSON file -- even one carrying the right ``kind``
+    string -- is not an ``AnalysisHandoff`` and is never echoed as a
+    verified handoff (see :func:`_handoff_summary`). A JSON
+    round-trip of a genuine handoff therefore loses the marker by
+    design: after serialisation the dict is indistinguishable from a
+    forgery, and the summary treats it as one.
+    """
+
+    _nova_issued = False
+
+
 def _fingerprint_from_stored_model(model: dict) -> str:
     """``fit_fingerprint`` of the M0/M1 fit stored in a ``fitted_model.json``.
 
@@ -1496,8 +1513,9 @@ def build_analysis_handoff(
             "frozen training records and the authorized test output"
         )
 
-    return {
-        "kind": HANDOFF_KIND,
+    handoff = AnalysisHandoff(
+        {
+            "kind": HANDOFF_KIND,
         "status": "FROZEN",
         "confirmatory_authorized": True,
         "environment": stage_a["environment"],
@@ -1531,7 +1549,12 @@ def build_analysis_handoff(
             if combine_integrity is not None
             else None
         ),
-    }
+        }
+    )
+    # In-process marker (an attribute, not a key): only a handoff built
+    # here, from verified artifacts, is echoed as verified.
+    handoff._nova_issued = True
+    return handoff
 
 
 def _handoff_summary(manifest: dict | None) -> dict | None:
@@ -1540,8 +1563,18 @@ def _handoff_summary(manifest: dict | None) -> dict | None:
     Recorded in the analysis summary so the output itself shows
     whether the disposition rested on a verified Stage A / Stage B
     handoff or on a legacy single manifest.
+
+    The check is the in-process marker on :class:`AnalysisHandoff`,
+    not the ``kind`` string: a hand-written JSON manifest carrying
+    ``kind == HANDOFF_KIND`` is a plain dict, so it is not echoed as
+    verified. (D02-R3 follow-up: the kind-only check would have let
+    a forged kind echo as a verified handoff.)
     """
-    if not isinstance(manifest, dict) or manifest.get("kind") != HANDOFF_KIND:
+    if (
+        not isinstance(manifest, AnalysisHandoff)
+        or not manifest._nova_issued
+        or manifest.get("kind") != HANDOFF_KIND
+    ):
         return None
     return {
         key: manifest.get(key)

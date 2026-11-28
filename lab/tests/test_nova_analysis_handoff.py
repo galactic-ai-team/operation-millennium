@@ -358,6 +358,50 @@ def test_missing_integrity_verdict_refused(case, tmp_path, which):
         _build(case, inputs)
 
 
+# --- Forged kind: the echo needs the in-process marker ------------------
+
+
+def test_forged_kind_dict_is_not_echoed_as_verified(case, tmp_path):
+    """D02-R3 follow-up: a hand-written manifest carrying the handoff
+    kind string must not echo as a verified handoff. The echo fires
+    only for a dict built by build_analysis_handoff in this process.
+    (The forgery still drives the gates as a legacy manifest -- the
+    full confirmatory restriction is a separate follow-up; this test
+    pins the echo only.)"""
+    inputs = _handoff_inputs(case, tmp_path)
+    handoff = _build(case, inputs)
+    forged = dict(handoff)  # plain dict, right kind, no marker
+    assert type(forged) is dict
+    assert forged["kind"] == aw.HANDOFF_KIND
+    rows = aw.records_to_rows(case.records())
+    summary = aw.analyze_rows(rows, "confirmatory", reproducibility_manifest=forged)
+    assert summary["analysis_handoff"] is None
+
+
+def test_json_round_tripped_handoff_is_not_echoed(case, tmp_path):
+    """A genuine handoff serialised to JSON and loaded back is
+    indistinguishable from a forgery, so the summary must treat it
+    as one: the marker is an attribute, not a key, and does not
+    survive serialisation."""
+    inputs = _handoff_inputs(case, tmp_path)
+    handoff = _build(case, inputs)
+    reloaded = json.loads(json.dumps(handoff))
+    assert type(reloaded) is dict
+    rows = aw.records_to_rows(case.records())
+    summary = aw.analyze_rows(rows, "confirmatory", reproducibility_manifest=reloaded)
+    assert summary["analysis_handoff"] is None
+
+
+def test_handoff_marker_is_not_a_serialised_key(case, tmp_path):
+    """The in-process marker must never leak into JSON output."""
+    inputs = _handoff_inputs(case, tmp_path)
+    handoff = _build(case, inputs)
+    assert "_nova_issued" not in handoff
+    assert "_nova_issued" not in json.dumps(handoff)
+    assert isinstance(handoff, aw.AnalysisHandoff)
+    assert handoff._nova_issued is True
+
+
 # --- Tampered / unauthorized inputs fail closed -----------------------------
 
 
