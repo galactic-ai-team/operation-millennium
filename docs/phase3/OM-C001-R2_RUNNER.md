@@ -268,8 +268,10 @@ python -m om_lab.width_experiment combine --out $OUT/results.jsonl \
     $OUT/confirmatory_train_results.jsonl $OUT/confirmatory_test_results.jsonl
 python -m om_lab.width_experiment audit $OUT/results.jsonl --splits train test \
     --certificates-dir $OUT/certificates --certificate-manifest $OUT/certificate_manifest.json
-# The test run, combine and audit commands must each have exited 0 before this step:
-# the analysis handoff binds their hashes but does not re-read their integrity verdicts (10.12).
+# The test run and combine commands must each have exited 0 with a
+# passing integrity verdict (the handoff refuses a failed or unrecorded
+# one, 10.11); the audit must also have exited 0 -- its result is not
+# bound by the handoff (10.11), so the ordering is still the guard for it.
 python -m om_lab.analyze_width --records $OUT/results.jsonl --population confirmatory \
     --stage-a $OUT/freeze/freeze_stage_a.json --stage-b $OUT/freeze/freeze_stage_b.json \
     --test-run-manifest $OUT/confirmatory_test_run_manifest.json \
@@ -648,6 +650,49 @@ regression tests, which analyse fabricated populations that no Stage A
 can be built over); it is not the official path, and it cannot be
 combined with the handoff flags. The official final analysis command
 is step 6 above.
+
+The handoff also enforces the runner's evidence verdicts (D02-R3).
+`integrity_report` re-verifies every SAT model against the regenerated
+formula and every UNSAT claim against a VALID certificate summary, so a
+run the runner already flagged as failed must not reach a disposition --
+but the handoff never read those verdicts. Reproduced on the synthetic
+design: one SAT model in the official test output made to falsify its
+formula, both manifests recording `complete: true` with
+`integrity.passed: false`, the audit failing, and the handoff still
+accepted with the analysis passing all four gates and reaching a
+disposition. `build_analysis_handoff` now requires, in both the test
+run manifest and the combine manifest, `integrity.passed is True` and
+`integrity.verification_gate_ready is True`; a missing verdict, or
+either value not exactly `True`, refuses. The two fields are not
+redundant: `passed` means no failed evidence, while
+`verification_gate_ready` additionally requires every UNSAT certified,
+no INVALID verification and no ERROR record. The combine verdict covers
+the whole population (both splits); the test-run verdict covers the test
+split alone. The verdicts are echoed in the handoff and in the summary
+under `analysis_handoff`, so the output records the evidence verdicts
+it relied on.
+
+The audit result is deliberately not bound here. The audit `--out`
+report records no hash of the records file it audited, so a stale
+passing report could be paired with different records -- binding it as
+it stands would be theater, not a check. The audit's unique coverage
+is file-level (retained `.cnf`/`.drat` bytes against the records and
+manifests), a Gate E reproducibility concern; the runbook ordering
+(audit must exit 0 before the analysis) remains the guard for it.
+Follow-up if Lumi wants it bound: the runner writes `results_sha256`
+(and the certificate-manifest hash) into the audit report, and the
+handoff gains an `--audit-report` flag that verifies `passed` is True
+and the hashes match the combined records. That is a runner-side
+change and a handoff interface change, so it is not in this patch.
+Scope note: this closes the ignored-verdict gap. It does not make the
+manifests tamper-evident -- editing a manifest's integrity block after
+the run is deliberate forgery, outside the procedural threat model
+(same as forging Stage B; Section 10.9). Recomputing
+`integrity_report` inside the handoff was considered and not taken:
+the reported gap is the ignored verdict, not a wrong verdict, and the
+runner's `integrity_report` is the authoritative evidence check (Stage
+A already re-derives it on the training side in
+`verify_training_artifacts`).
 
 ### 10.12 Runner-side Stage A/B integration (ACE-GATE-D-02)
 

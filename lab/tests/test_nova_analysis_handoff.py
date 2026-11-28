@@ -136,6 +136,23 @@ def _write_jsonl(path: Path, records: list[dict]) -> str:
     return sha256_file(path)
 
 
+def _rewrite_manifest(path: Path, mutate) -> None:
+    """Rewrite a manifest JSON file after applying ``mutate`` to it."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    mutate(doc)
+    path.write_text(json.dumps(doc, indent=2, sort_keys=True), encoding="utf-8")
+
+
+# The runner's evidence verdict for a passing run: integrity_report
+# found no failed evidence and the verification gate is ready.
+_INTEGRITY_OK = {
+    "passed": True,
+    "verification_gate_ready": True,
+    "failures": [],
+    "complete": True,
+}
+
+
 def _test_run_manifest(case, test_sha: str) -> dict:
     """Synthetic manifest of the authorized test run, built from the
     verified Stage A / Stage B values of the case."""
@@ -160,6 +177,7 @@ def _test_run_manifest(case, test_sha: str) -> dict:
         },
         "results_file": "test_results.jsonl",
         "results_sha256": test_sha,
+        "integrity": dict(_INTEGRITY_OK),
     }
 
 
@@ -193,6 +211,7 @@ def _handoff_inputs(case, tmp_path: Path) -> dict:
                  "sha256": stage_a["training"]["records_sha256"]},
                 {"path": "test_results.jsonl", "sha256": test_sha},
             ],
+            "integrity": dict(_INTEGRITY_OK),
         }, indent=2, sort_keys=True),
         encoding="utf-8",
     )
@@ -248,6 +267,13 @@ def test_valid_handoff_passes_and_gates_pass(case, tmp_path):
     assert echo is not None
     assert echo["stage_a_sha256"] == handoff["stage_a_sha256"]
     assert echo["records_bound"] is True
+    # D02-R3: the handoff echoes the runner's evidence verdicts it relied on.
+    assert handoff["test_integrity_passed"] is True
+    assert handoff["test_verification_gate_ready"] is True
+    assert handoff["combine_integrity_passed"] is True
+    assert handoff["combine_verification_gate_ready"] is True
+    assert echo["test_integrity_passed"] is True
+    assert echo["combine_integrity_passed"] is True
 
 
 def test_handoff_without_records_file_is_unbound(case, tmp_path):
@@ -266,6 +292,70 @@ def test_records_file_without_combine_manifest_refused(case, tmp_path):
     inputs = _handoff_inputs(case, tmp_path)
     with pytest.raises(ValueError, match="needs its combine manifest"):
         _build(case, inputs, combine_manifest_path=None)
+
+
+# --- D02-R3: the runner's integrity verdict ---------------------------------
+
+
+def test_test_run_integrity_failure_refused(case, tmp_path):
+    """D02-R3: a test run the runner flagged as failed cannot reach a
+    disposition -- the handoff refuses, even though the run is complete
+    and the authorization and hashes all bind."""
+    inputs = _handoff_inputs(case, tmp_path)
+    _rewrite_manifest(
+        inputs["test_manifest_path"],
+        lambda doc: doc["integrity"].update(
+            passed=False,
+            verification_gate_ready=False,
+            failures=["OM-C001-R2|30|400|70: stored SAT model fails re-verification"],
+        ),
+    )
+    with pytest.raises(
+        ValueError, match="test-run manifest records a failed integrity verdict"
+    ):
+        _build(case, inputs)
+
+
+def test_combine_integrity_failure_refused(case, tmp_path):
+    """D02-R3, combine side: the combined population's evidence verdict
+    is checked with the same standard as the test run's."""
+    inputs = _handoff_inputs(case, tmp_path)
+    _rewrite_manifest(
+        inputs["combine_path"],
+        lambda doc: doc["integrity"].update(
+            passed=False,
+            verification_gate_ready=False,
+            failures=["OM-C001-R2|30|400|70: stored SAT model fails re-verification"],
+        ),
+    )
+    with pytest.raises(
+        ValueError, match="combine manifest records a failed integrity verdict"
+    ):
+        _build(case, inputs)
+
+
+@pytest.mark.parametrize("which", ["test_manifest_path", "combine_path"])
+def test_verification_gate_not_ready_refused(case, tmp_path, which):
+    """D02-R3: integrity can pass while the verification gate is not
+    ready (uncertified UNSAT, INVALID or ERROR records) -- the handoff
+    refuses that too, in either manifest."""
+    inputs = _handoff_inputs(case, tmp_path)
+    _rewrite_manifest(
+        inputs[which],
+        lambda doc: doc["integrity"].update(verification_gate_ready=False),
+    )
+    with pytest.raises(ValueError, match="verification_gate_ready=false"):
+        _build(case, inputs)
+
+
+@pytest.mark.parametrize("which", ["test_manifest_path", "combine_path"])
+def test_missing_integrity_verdict_refused(case, tmp_path, which):
+    """D02-R3: a missing verdict refuses -- the handoff never proceeds
+    on an unrecorded verdict."""
+    inputs = _handoff_inputs(case, tmp_path)
+    _rewrite_manifest(inputs[which], lambda doc: doc.pop("integrity"))
+    with pytest.raises(ValueError, match="records no integrity verdict"):
+        _build(case, inputs)
 
 
 # --- Tampered / unauthorized inputs fail closed -----------------------------

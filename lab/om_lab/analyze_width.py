@@ -1252,6 +1252,45 @@ def _resolve_under(base: Path, rel: object) -> Path | None:
     return resolved
 
 
+def _require_integrity(manifest: dict, *, which: str) -> dict:
+    """Require the runner's evidence verdict in a manifest (D02-R3).
+
+    ``integrity_report`` re-verifies every SAT model against the
+    regenerated formula and every UNSAT claim against a VALID
+    certificate summary, so ``passed`` False means the records'
+    evidence already failed at the runner -- and the analysis must
+    not proceed on it. ``verification_gate_ready`` is stricter
+    still: it also requires every UNSAT certified, no INVALID
+    verification and no ERROR record (an uncertified UNSAT can pass
+    integrity while the gate is not ready). A missing verdict, or
+    either value not exactly ``True``, refuses: the handoff never
+    proceeds on an unrecorded verdict. Returns the integrity block
+    so the caller can echo the verdicts it relied on.
+    """
+    integrity = manifest.get("integrity")
+    if not isinstance(integrity, dict):
+        raise ValueError(
+            f"analysis handoff refused: the {which} manifest records no "
+            "integrity verdict"
+        )
+    if integrity.get("passed") is not True:
+        failures = integrity.get("failures")
+        detail = ""
+        if isinstance(failures, list) and failures:
+            detail = ": " + "; ".join(str(f) for f in failures[:3])
+        raise ValueError(
+            f"analysis handoff refused: the {which} manifest records a "
+            f"failed integrity verdict{detail}"
+        )
+    if integrity.get("verification_gate_ready") is not True:
+        raise ValueError(
+            f"analysis handoff refused: the {which} manifest records "
+            "verification_gate_ready=false (uncertified UNSAT, INVALID or "
+            "ERROR records)"
+        )
+    return integrity
+
+
 def build_analysis_handoff(
     stage_a_path: str | Path,
     stage_b_path: str | Path,
@@ -1297,7 +1336,16 @@ def build_analysis_handoff(
     frozen training file (Stage A ``training.records_sha256``) and
     that test output among its inputs, and -- when ``records_path``
     is given -- its ``results_sha256`` must be the hash of the
-    supplied records file. ``provenance`` is for tests (a
+    supplied records file. Both manifests must also record the
+    runner's evidence verdict as passed: ``integrity.passed`` and
+    ``integrity.verification_gate_ready`` must both be exactly True
+    (D02-R3 -- a failed or unrecorded verdict refuses the handoff,
+    so a run the runner already flagged as bad cannot reach a
+    disposition). The audit result is NOT bound here: the audit
+    ``--out`` report records no hash of the records file it audited,
+    so it cannot be tied to the analysis input as it stands; the
+    runbook still requires the audit to exit 0 first (RUNNER.md
+    step 6). ``provenance`` is for tests (a
     ``freeze.current_provenance`` double); production calls leave it
     ``None`` for a live snapshot. ``deep_training`` re-verifies the
     training artefacts inside ``verify_stage_a`` (default True).
@@ -1389,11 +1437,15 @@ def build_analysis_handoff(
         raise ValueError(
             "analysis handoff refused (test-run binding): " + "; ".join(binding)
         )
+    # D02-R3: the runner's evidence verdict for the test output -- a
+    # run the runner already flagged as bad cannot reach a disposition.
+    test_integrity = _require_integrity(test_manifest, which="test-run")
 
     # The combined records file, via its combine manifest.
     combine_manifest_sha256: str | None = None
     records_sha256: str | None = None
     records_bound = False
+    combine_integrity: dict | None = None
     if combine_manifest_path is not None:
         try:
             combine_bytes, combine = freeze.load_json_strict(combine_manifest_path)
@@ -1426,6 +1478,9 @@ def build_analysis_handoff(
             raise ValueError(
                 "analysis handoff refused (combine binding): " + "; ".join(combine_problems)
             )
+        # D02-R3: the runner's evidence verdict for the combined
+        # population (both splits) -- same standard as the test run.
+        combine_integrity = _require_integrity(combine, which="combine")
         if records_path is not None:
             records_bytes = Path(records_path).read_bytes()
             records_sha256 = hashlib.sha256(records_bytes).hexdigest()
@@ -1463,6 +1518,19 @@ def build_analysis_handoff(
         "combine_manifest_sha256": combine_manifest_sha256,
         "records_sha256": records_sha256,
         "records_bound": records_bound,
+        # The runner's evidence verdicts the handoff relied on (D02-R3):
+        # both are True by construction here -- _require_integrity
+        # refuses otherwise. None when no combine manifest was given.
+        "test_integrity_passed": test_integrity["passed"],
+        "test_verification_gate_ready": test_integrity["verification_gate_ready"],
+        "combine_integrity_passed": (
+            combine_integrity["passed"] if combine_integrity is not None else None
+        ),
+        "combine_verification_gate_ready": (
+            combine_integrity["verification_gate_ready"]
+            if combine_integrity is not None
+            else None
+        ),
     }
 
 
@@ -1490,6 +1558,10 @@ def _handoff_summary(manifest: dict | None) -> dict | None:
             "combine_manifest_sha256",
             "records_sha256",
             "records_bound",
+            "test_integrity_passed",
+            "test_verification_gate_ready",
+            "combine_integrity_passed",
+            "combine_verification_gate_ready",
         )
     }
 
