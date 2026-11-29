@@ -1928,6 +1928,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 0
             if args.cmd == "preflight":
                 report = freeze.preflight(args.stage_a, out_path=args.out)
+                sched = report["test_schedule"]
+                print(f"test schedule: {sched['n_instances']} instances across {sched['n_cells']} cells, "
+                      f"{sched['per_cell']} per cell")
                 print(json.dumps({k: report[k] for k in ("passed", "stage_a_sha256", "solver_launched",
                                                         "authorization_required", "test_schedule")}, indent=2))
                 for problem in report["problems"][:40]:
