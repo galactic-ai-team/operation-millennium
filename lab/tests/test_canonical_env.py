@@ -88,3 +88,70 @@ def test_canonical_env_strict_fails_without_drat_trim(tmp_path):
     assert record["passed"] is False
     assert any("drat-trim" in m for m in record["mismatches"]), record["mismatches"]
     assert "canonical environment: NOT OK" in proc.stdout
+
+
+def _write_fake_drat_trim(tmp_path, *, with_build_fields: bool):
+    """A fake drat-trim binary + a matching provenance file.
+
+    The binary is not executed by the checker (only hashed and checked
+    for executability), so a synthetic file is enough to pin the
+    record-carrying contract. Returns (binary path, record path).
+    """
+    import hashlib
+
+    binary = tmp_path / "drat-trim"
+    binary.write_bytes(b"fake drat-trim for the record contract test")
+    binary.chmod(0o755)
+    sha = hashlib.sha256(binary.read_bytes()).hexdigest()
+    prov = {
+        "repo": "https://github.com/marijnheule/drat-trim",
+        "commit": "2e3b2dc0ecf938addbd779d42877b6ed69d9a985",
+        "binary_sha256": sha,
+    }
+    if with_build_fields:
+        prov["compiler"] = "gcc (test) 14.2.0"
+        prov["build_command"] = "gcc drat-trim.c -O2 -o drat-trim"
+        prov["cflags"] = "-O2"
+    (tmp_path / "drat-trim.provenance.json").write_text(
+        json.dumps(prov), encoding="utf-8"
+    )
+    return binary, tmp_path / "environment-record.json"
+
+
+def test_canonical_env_record_carries_drat_trim_build(tmp_path):
+    """The record carries the compiler + flags from the provenance file."""
+    binary, out = _write_fake_drat_trim(tmp_path, with_build_fields=True)
+    proc = _run_checker(
+        "--python", sys.executable,
+        "--drat-trim", str(binary),
+        "--out", str(out),
+        "--report-only",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    record = json.loads(out.read_text(encoding="utf-8"))
+    dt = record["drat_trim"]
+    assert dt["provenance_matches_binary"] is True
+    assert dt["compiler"] == "gcc (test) 14.2.0"
+    assert dt["build_command"] == "gcc drat-trim.c -O2 -o drat-trim"
+    assert dt["cflags"] == "-O2"
+    assert "drat-trim build:" in proc.stdout
+
+
+def test_canonical_env_record_tolerates_old_provenance(tmp_path):
+    """A provenance file without compiler/flags is a note, not a mismatch."""
+    binary, out = _write_fake_drat_trim(tmp_path, with_build_fields=False)
+    proc = _run_checker(
+        "--python", sys.executable,
+        "--drat-trim", str(binary),
+        "--out", str(out),
+        "--report-only",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    record = json.loads(out.read_text(encoding="utf-8"))
+    dt = record["drat_trim"]
+    assert dt["provenance_matches_binary"] is True
+    assert dt["compiler"] is None
+    assert dt["build_command"] is None
+    assert dt["cflags"] is None
+    assert not any("provenance" in m for m in record["mismatches"])
+    assert any("compiler" in n for n in record["notes"]), record["notes"]

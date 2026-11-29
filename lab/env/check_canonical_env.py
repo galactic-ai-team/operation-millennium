@@ -192,6 +192,9 @@ def check_environment(
             "sha256": None,
             "source_repo": DRAT_TRIM_REPO,
             "source_commit": None,
+            "compiler": None,
+            "build_command": None,
+            "cflags": None,
             "provenance_file": str(provenance) if provenance else None,
             "provenance_matches_binary": None,
         },
@@ -362,6 +365,21 @@ def check_environment(
             else:
                 dt["source_repo"] = prov.get("repo", DRAT_TRIM_REPO)
                 dt["source_commit"] = prov.get("commit")
+                # Which compiler + flags built the binary (Gate E item 4,
+                # gcc 14 fix): recorded from the provenance file when the
+                # build wrote them. Their absence is a note, not a
+                # mismatch — provenance files written before the fix do
+                # not have them, and the binary is still identified by
+                # its source commit + executable hash.
+                dt["compiler"] = prov.get("compiler") or prov.get("gcc")
+                dt["build_command"] = prov.get("build_command")
+                dt["cflags"] = prov.get("cflags")
+                if dt["compiler"] is None and dt["build_command"] is None:
+                    notes.append(
+                        "drat-trim provenance does not record the compiler "
+                        "or build flags (built before the gcc 14 fix; "
+                        "re-run lab/env/setup_canonical_env.sh to record them)"
+                    )
                 if prov.get("repo") not in (None, DRAT_TRIM_REPO):
                     mismatches.append(
                         f"drat-trim source repo is {prov.get('repo')}, expected {DRAT_TRIM_REPO}"
@@ -396,6 +414,8 @@ def _print_report(record: dict) -> None:
     dt = record["drat_trim"]
     print(f"  drat-trim: path={dt['path']} sha256={dt['sha256']} "
           f"source_commit={dt['source_commit']}")
+    if dt.get("compiler") or dt.get("build_command"):
+        print(f"  drat-trim build: {dt.get('compiler')} :: {dt.get('build_command')}")
     print(f"  pip freeze: {len(record['pip']['freeze'])} entries")
     print(f"  om_lab: {record['om_lab']['file']}")
     for note in record["notes"]:

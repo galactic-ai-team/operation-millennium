@@ -10,9 +10,14 @@
 #                         --require-hashes
 #   drat-trim            the DRAT-trim executable, built from the pinned
 #                         upstream commit (see DRAT_TRIM_COMMIT below)
+#                         by compiling drat-trim.c directly with gcc -O2
+#                         (the upstream Makefile is NOT used: it hardcodes
+#                         -std=c99, which fails on gcc 14, and ignores
+#                         CFLAGS — see the build section below)
 #   drat-trim-src/       the drat-trim source tree (pinned commit)
 #   drat-trim.provenance.json
-#                         {repo, commit, binary_sha256, built_utc, gcc}
+#                         {repo, commit, binary_sha256, built_utc, gcc,
+#                          compiler, build_command, cflags}
 #   environment-record.json
 #                         written by lab/env/check_canonical_env.py at the end
 #
@@ -84,7 +89,9 @@ say() { echo "setup_canonical_env: $*"; }
 [ -f "${REQUIREMENTS}" ] || die "requirements file not found: ${REQUIREMENTS}"
 [ -f "${CHECKER}" ] || die "checker not found: ${CHECKER}"
 command -v git >/dev/null 2>&1 || die "git is required (to pin the drat-trim source commit)"
-command -v make >/dev/null 2>&1 || die "make is required (to build drat-trim); install build tools (free: build-essential) and re-run"
+# make is deliberately NOT required: drat-trim.c is compiled directly
+# with the C compiler (see the build section below); the upstream
+# Makefile is not used.
 command -v gcc >/dev/null 2>&1 || command -v cc >/dev/null 2>&1 || die "a C compiler (gcc/cc) is required (to build drat-trim); install build tools (free: build-essential) and re-run"
 command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 || die "curl or wget is required (to fetch uv if Python 3.12.3 is missing)"
 
@@ -221,13 +228,27 @@ HEAD="$(cd "${DRAT_TRIM_SRC}" && git rev-parse HEAD)"
 (cd "${DRAT_TRIM_SRC}" && git status --porcelain | grep -q .) \
     && die "drat-trim source tree at ${DRAT_TRIM_COMMIT} is dirty; refusing to build from a modified tree"
 say "drat-trim source at pinned commit ${DRAT_TRIM_COMMIT} (clean)"
-(cd "${DRAT_TRIM_SRC}" && make -s drat-trim) \
+# Build drat-trim.c directly with the C compiler instead of the upstream
+# Makefile. The Makefile hardcodes `gcc drat-trim.c -std=c99 -O2` and
+# ignores CFLAGS, so it cannot be fixed by passing flags: on gcc 14,
+# -std=c99 makes the implicit declaration of getc_unlocked an error
+# (gcc 14 promotes it; strict c99 also hides the POSIX declaration),
+# which is exactly the failure Lumi hit on gcc 14.2.0. `gcc drat-trim.c
+# -O2` builds on gcc 13 and gcc 14 alike and is the exact command that
+# built the items 6-9 binary. Verified hashes from commit 2e3b2dc0:
+# gcc 13.3.0 -O2 -> fcc6f026...; gcc 14.2.0 -O2 -> b6974d09...;
+# gcc 13.3.0 via the Makefile (-std=c99 -O2) -> 92f0aa... . All three
+# verify proofs. The source commit is the pin; the executable hash is
+# recorded evidence (see the provenance file and the checker).
+if command -v gcc >/dev/null 2>&1; then CC_BIN=gcc; else CC_BIN=cc; fi
+DRAT_BUILD_CMD="${CC_BIN} drat-trim.c -O2 -o drat-trim"
+(cd "${DRAT_TRIM_SRC}" && "${CC_BIN}" drat-trim.c -O2 -o drat-trim) \
     || die "failed to build drat-trim from ${DRAT_TRIM_COMMIT}"
 cp "${DRAT_TRIM_SRC}/drat-trim" "${DRAT_TRIM_BIN}" \
     || die "failed to copy the built drat-trim to ${DRAT_TRIM_BIN}"
 chmod +x "${DRAT_TRIM_BIN}"
 DRAT_SHA="$(sha256sum "${DRAT_TRIM_BIN}" | cut -d' ' -f1)"
-GCC_VERSION="$(gcc --version | head -n 1)"
+GCC_VERSION="$("${CC_BIN}" --version | head -n 1)"
 # Smoke-test the built binary on a synthetic 2-clause UNSAT formula (no
 # registered instance is involved): it must print "s VERIFIED" and exit 0.
 mkdir -p "${ROOT}/drat-trim-smoke"
@@ -247,6 +268,9 @@ json.dump({
     "binary_sha256": "${DRAT_SHA}",
     "built_utc": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
     "gcc": "${GCC_VERSION}",
+    "compiler": "${GCC_VERSION}",
+    "build_command": "${DRAT_BUILD_CMD}",
+    "cflags": "-O2",
     "built_from": "${DRAT_TRIM_SRC}",
 }, open("${PROVENANCE}", "w"), indent=2, sort_keys=True)
 EOF

@@ -6,8 +6,9 @@ Files:
   root (default `$OM_CANONICAL_ENV_ROOT`, else `/workspace`): a CPython
   3.12.3 venv with the pinned, hash-verified dependencies from
   `lab/constraints-om-c001-r2.txt`, plus drat-trim built from its pinned
-  upstream commit. Fails loudly on any mismatch. Writes nothing outside
-  the root.
+  upstream commit (compiled directly with `gcc -O2`; the upstream
+  Makefile is not used — see point 1 below). Fails loudly on any
+  mismatch. Writes nothing outside the root.
 - `check_canonical_env.py` — checks an environment against the Gate E
   section 1 table and writes a JSON environment record. Strict mode
   (default) exits non-zero on any mismatch; `--report-only` always exits
@@ -26,14 +27,22 @@ Two things to know when comparing environment records across boxes:
 
 1. The drat-trim *source commit* is the pin. The *executable* sha256 is
    recorded evidence, but it is not required to match across boxes: the
-   binary depends on the local C compiler *and flags*. Verified on
-   2026-11-28: from the same commit (`2e3b2dc0`), `gcc drat-trim.c -O2`
-   builds sha256 `fcc6f026...` (Nova's items 6-9 binary) while the
-   Makefile's `gcc drat-trim.c -std=c99 -O2` builds `92f0aa...`; both
-   verify proofs. The setup script builds via the Makefile, so a
-   script-built binary hashes to `92f0aa...` on gcc 13.3.0. Compare
-   source commits for sameness; compare executable hashes as a check,
-   not as the definition.
+   binary depends on the local C compiler *and flags*. The environment
+   record now also carries which compiler + flags built the binary
+   (from the provenance file), so a hash difference can be traced to
+   its build. Verified: from the same commit (`2e3b2dc0`),
+   `gcc drat-trim.c -O2` builds sha256 `fcc6f026...` on gcc 13.3.0
+   (Nova's items 6-9 binary) and `b6974d09...` on gcc 14.2.0 (Lumi's
+   independent build); the upstream Makefile's
+   `gcc drat-trim.c -std=c99 -O2` builds `92f0aa...` on gcc 13.3.0 but
+   fails on gcc 14 (the implicit declaration of `getc_unlocked` is an
+   error under `-std=c99`). The setup script therefore compiles
+   drat-trim.c directly with `gcc -O2` and does not use the Makefile
+   (which also ignores CFLAGS, so passing flags to make would not have
+   fixed it). A script-built binary hashes to `fcc6f026...` on gcc
+   13.3.0 and `b6974d09...` on gcc 14.2.0. Compare source commits for
+   sameness; compare executable hashes as a check, not as the
+   definition.
 2. Run parameters from the same table (workers 4, watchdog 600 s, max
    attempts 3, branch budget 10,000, certificate retention required)
    are runner arguments, not environment properties. The checker does
