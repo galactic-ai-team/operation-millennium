@@ -57,6 +57,10 @@
 # Test hook: OM_STOP_AFTER_PYTHON_SELECTION=1 stops after interpreter
 # selection and prints the chosen path (used by the test suite to test
 # selection without building the whole environment).
+# Test hook: OM_STOP_AFTER_PYTHON_INSTALL=1 stops after the uv install
+# (only when the uv path was taken) and prints the installed path (used
+# by the test suite to test the uv install without building the whole
+# environment).
 #
 # Claim level: the script's outputs are Empirical Observation (it measures
 # and records the environment it builds). Nothing here claims anything
@@ -201,7 +205,17 @@ if [ -z "${PYTHON_BIN}" ]; then
         rm -rf "${ROOT}/uv-x86_64-unknown-linux-gnu" "${TARBALL}"
         say "uv ${UV_VERSION} installed at ${UV_BIN} (sha256 verified)"
     fi
-    "${UV_BIN}" python install "${EXPECTED_PYTHON}" \
+    # --no-bin: `uv python install` creates ~/.local/bin/python3.12 by
+    # default, a symlink into this root that outlives it. When the root
+    # is deleted the symlink goes stale, and a later run finds a
+    # python3.12 on PATH that points into a deleted directory — the
+    # leak that made the stale ~/.local/bin/python3.12 on Lumi's box
+    # and the one CI hit in PR #44 (the symlink pointed into a pytest
+    # tmp dir). The script finds the installed python with `find`
+    # under $ROOT/python, so the bin symlink is never needed. Verified
+    # 2026-11-28 with uv 0.13.10: default install creates
+    # ~/.local/bin/python3.12; --no-bin leaves HOME completely empty.
+    "${UV_BIN}" python install "${EXPECTED_PYTHON}" --no-bin \
         || die "uv failed to install CPython ${EXPECTED_PYTHON}"
     PYTHON_BIN="$(find "${ROOT}/python" -path "*/bin/python" -name python 2>/dev/null | head -n 1)"
     [ -n "${PYTHON_BIN}" ] || die "uv installed Python ${EXPECTED_PYTHON} but no bin/python was found under ${ROOT}/python"
@@ -210,6 +224,11 @@ if [ -z "${PYTHON_BIN}" ]; then
     fi
     PYTHON_BIN="${real}"
     say "uv installed CPython ${EXPECTED_PYTHON}: ${PYTHON_BIN}"
+    # Test hook: stop after the uv install (see the header).
+    if [ "${OM_STOP_AFTER_PYTHON_INSTALL:-}" = "1" ]; then
+        echo "installed python: ${PYTHON_BIN}"
+        exit 0
+    fi
 fi
 
 # Test hook: stop after interpreter selection (see the header).

@@ -160,46 +160,74 @@ def test_canonical_env_record_tolerates_old_provenance(tmp_path):
 SETUP_SCRIPT = Path(__file__).resolve().parent.parent / "env" / "setup_canonical_env.sh"
 
 
-def _stub_python(path: Path) -> None:
-    """A fake `python3.12`: reports 3.12.3 but has no usable stdlib.
+def _stub_python(path: Path, *, version: str, stdlib_ok: bool) -> None:
+    """A fake python: reports `version`; the stdlib check passes iff `stdlib_ok`.
 
-    Models the broken symlink Lumi hit (a bare symlink left by an
-    earlier uv install): the version check passes, the stdlib check
-    (`import encodings, ensurepip`) fails.
+    Models a real interpreter as far as the setup script can tell: the
+    script only runs `python -c "import sys; ..."` (version) and
+    `python -c "import encodings, ensurepip"` (stdlib).
     """
+    ok = "exit 0" if stdlib_ok else "exit 1"
     path.write_text(
         "#!/bin/sh\n"
-        "# Fake CPython 3.12.3: right version, broken stdlib.\n"
+        "# Fake python for selection tests: reports the given version;\n"
+        "# the stdlib check passes only when stdlib_ok.\n"
         'case "$*" in\n'
-        '  *"import encodings"*) exit 1 ;;\n'
-        '  *"import sys"*) echo "3.12.3" ;;\n'
-        '  *) echo "Python 3.12.3" ;;\n'
+        f'  *"import encodings"*) {ok} ;;\n'
+        f'  *"import sys"*) echo "{version}" ;;\n'
+        f'  *) echo "Python {version}" ;;\n'
         "esac\n",
         encoding="utf-8",
     )
     path.chmod(0o755)
 
 
-def _run_setup_selection(*, path_env: str, root: Path) -> subprocess.CompletedProcess:
-    """Run the setup script only as far as interpreter selection.
+def _run_setup(
+    *,
+    path_env: str,
+    home: Path,
+    root: Path,
+    extra_env: dict | None = None,
+) -> subprocess.CompletedProcess:
+    """Run the setup script with a controlled PATH and HOME.
 
-    `OM_STOP_AFTER_PYTHON_SELECTION=1` makes the script print the
-    chosen interpreter and exit before building anything, so this
-    stays fast and offline.
+    HOME is pointed at tmp, so nothing the script (or uv) does can touch
+    the user's real home. The root must already exist (the script
+    requires it). `extra_env` carries the test hook (selection or
+    install), which stops the script before it builds anything heavy.
     """
     env = dict(os.environ)
     env["PATH"] = path_env
-    env["OM_STOP_AFTER_PYTHON_SELECTION"] = "1"
+    env["HOME"] = str(home)
     env.pop("OM_FORCE_PYTHON_SOURCE", None)
-    root.mkdir(parents=True, exist_ok=True)  # the script requires the root to exist
+    if extra_env:
+        env.update(extra_env)
+    root.mkdir(parents=True, exist_ok=True)
+    # Resolve bash from the test process's PATH: the controlled PATH
+    # handed to the script may not contain it (the uv test's PATH is
+    # stub + tool dirs only), and subprocess resolves the executable
+    # against the child's env PATH.
+    import shutil
+
+    bash = shutil.which("bash")
+    assert bash is not None, "this test needs bash on PATH"
     return subprocess.run(
-        ["bash", str(SETUP_SCRIPT), "--root", str(root)],
+        [bash, str(SETUP_SCRIPT), "--root", str(root)],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
-        timeout=120,
+        timeout=300,
         env=env,
     )
+
+
+def _selected_python(stdout: str) -> str:
+    selected = [
+        line for line in stdout.splitlines()
+        if line.startswith("selected python: ")
+    ]
+    assert len(selected) == 1, stdout
+    return selected[0].removeprefix("selected python: ")
 
 
 def test_setup_skips_broken_symlink_python(tmp_path):
@@ -208,46 +236,175 @@ def test_setup_skips_broken_symlink_python(tmp_path):
     Regression test for Lumi's box (2026-11-28): ~/.local/bin/python3.12
     was a symlink left by an earlier uv install; the script took it
     because it reported 3.12.3, and the venv made from it had no
-    stdlib (ensurepip: "No module named 'encodings'"). The stub below
-    is a symlink to a fake interpreter that reports 3.12.3 but fails
-    the stdlib check; the script must skip it, say so, and select the
-    real python3.12 later on PATH.
-    """
-    import shutil
+    stdlib (ensurepip: "No module named 'encodings'").
 
-    real = shutil.which("python3.12")
-    assert real is not None, "this test needs a real python3.12 on PATH"
-    expected = os.path.realpath(real)
-    fakebin = tmp_path / "fakebin"
-    fakebin.mkdir()
-    stub = tmp_path / "stub-python.sh"
-    _stub_python(stub)
-    (fakebin / "python3.12").symlink_to(stub)
-    proc = _run_setup_selection(
-        path_env=os.pathsep.join([str(fakebin), os.environ["PATH"]]),
+    Hermetic: PATH carries a broken python3.12 first, a good one
+    second, then the host PATH. The test assumes nothing about the
+    host's python3.12 (on CI it is 3.12.16, not 3.12.3): the good stub
+    is selected before the host python is ever reached.
+    """
+    broken_dir = tmp_path / "brokenbin"
+    good_dir = tmp_path / "goodbin"
+    broken_dir.mkdir()
+    good_dir.mkdir()
+    broken_stub = tmp_path / "broken-python.sh"
+    good_stub = tmp_path / "good-python.sh"
+    _stub_python(broken_stub, version="3.12.3", stdlib_ok=False)
+    _stub_python(good_stub, version="3.12.3", stdlib_ok=True)
+    (broken_dir / "python3.12").symlink_to(broken_stub)
+    good_link = good_dir / "python3.12"
+    good_link.symlink_to(good_stub)
+    expected = os.path.realpath(good_link)
+    proc = _run_setup(
+        path_env=os.pathsep.join(
+            [str(broken_dir), str(good_dir), os.environ["PATH"]]
+        ),
+        home=tmp_path / "home",
         root=tmp_path / "root",
+        extra_env={"OM_STOP_AFTER_PYTHON_SELECTION": "1"},
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "skipping" in proc.stdout and str(fakebin / "python3.12") in proc.stdout, (
+    assert "skipping" in proc.stdout and str(broken_dir / "python3.12") in proc.stdout, (
         "the broken candidate must be named as skipped, not passed over silently:\n"
         + proc.stdout
     )
-    selected = [
-        line for line in proc.stdout.splitlines()
-        if line.startswith("selected python: ")
-    ]
-    assert len(selected) == 1, proc.stdout
-    assert selected[0].removeprefix("selected python: ") == expected, proc.stdout
-    assert str(fakebin) not in selected[0]
+    assert _selected_python(proc.stdout) == expected, proc.stdout
 
 
-def test_setup_selects_real_python_without_stub(tmp_path):
-    """Control: with no broken candidate, selection picks the real 3.12.3."""
+def test_setup_selects_good_python_without_stub(tmp_path):
+    """Control: with no broken candidate, selection picks the good 3.12.3.
+
+    Hermetic: the only 3.12.3 the script can reach before the host PATH
+    is the good stub, so the result does not depend on the host python.
+    """
+    good_dir = tmp_path / "goodbin"
+    good_dir.mkdir()
+    good_stub = tmp_path / "good-python.sh"
+    _stub_python(good_stub, version="3.12.3", stdlib_ok=True)
+    good_link = good_dir / "python3.12"
+    good_link.symlink_to(good_stub)
+    expected = os.path.realpath(good_link)
+    proc = _run_setup(
+        path_env=os.pathsep.join([str(good_dir), os.environ["PATH"]]),
+        home=tmp_path / "home",
+        root=tmp_path / "root",
+        extra_env={"OM_STOP_AFTER_PYTHON_SELECTION": "1"},
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert _selected_python(proc.stdout) == expected, proc.stdout
+
+
+def _roomy_tmp_dir(prefix: str) -> Path:
+    """A temp dir with room for a ~200 MB uv install.
+
+    pytest's tmp_path lives on /tmp, which on some boxes is a small
+    tmpfs (512 MB here). Prefer the user's workspace (big disk) when
+    it exists and has room; otherwise fall back to the system temp
+    dir. Raises if no candidate has 500 MB free.
+    """
+    import shutil
+    import tempfile
+
+    candidates = [Path.home() / "workspace", Path(tempfile.gettempdir())]
+    for base in candidates:
+        if base.is_dir() and os.access(base, os.W_OK):
+            if shutil.disk_usage(base).free > 500 * 1024 * 1024:
+                return Path(tempfile.mkdtemp(prefix=prefix, dir=base))
+    raise RuntimeError("no temp dir with 500 MB free for the uv install test")
+
+
+def test_setup_uv_install_leaves_home_untouched(tmp_path):
+    """`uv python install` via the script writes nothing to ~/.local/bin.
+
+    Regression test for the PR #44 CI failure: the script's uv fallback
+    created ~/.local/bin/python3.12 (uv's default bin dir), a symlink
+    into a pytest tmp dir that went stale and then poisoned later
+    interpreter selection — the same leak that made the stale symlink
+    on Lumi's box. The script now passes --no-bin, and the test runs
+    with HOME pointed at tmp: the install must land inside the root,
+    and neither the tmp HOME nor the real ~/.local/bin may gain a
+    python entry.
+
+    The install needs ~200 MB, so its root and HOME live in a roomy
+    temp dir (see `_roomy_tmp_dir`), not on pytest's /tmp tmp_path;
+    the dir is removed afterwards.
+    """
     import shutil
 
-    real = shutil.which("python3.12")
-    assert real is not None, "this test needs a real python3.12 on PATH"
-    expected = os.path.realpath(real)
-    proc = _run_setup_selection(path_env=os.environ["PATH"], root=tmp_path / "root")
+    scratch = _roomy_tmp_dir("om-test-uv-")
+    try:
+        _uv_install_leaves_home_untouched(scratch)
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _uv_install_leaves_home_untouched(scratch: Path) -> None:
+    import shutil
+
+    # Snapshot the real ~/.local/bin before the run.
+    real_local_bin = Path.home() / ".local" / "bin"
+    before = (
+        sorted(p.name for p in real_local_bin.iterdir())
+        if real_local_bin.is_dir()
+        else None
+    )
+    # A PATH with no usable 3.12.3 anywhere: wrong-version stubs for
+    # every python name, plus a dir of symlinks to the tools the script
+    # needs. The host PATH is NOT included, so the host python (whatever
+    # version it is) cannot be reached.
+    stub_dir = scratch / "stubbin"
+    tool_dir = scratch / "toolbin"
+    stub_dir.mkdir()
+    tool_dir.mkdir()
+    for name in ("python3.12", "python3", "python"):
+        _stub_python(stub_dir / name, version="3.12.16", stdlib_ok=False)
+    for tool in (
+        "git", "gcc", "cc", "curl", "wget", "readlink", "sha256sum",
+        "tar", "gzip", "find", "head", "cut", "mkdir", "cp", "chmod",
+        "rm", "uname", "dirname",
+    ):
+        found = shutil.which(tool)
+        if found is not None:
+            (tool_dir / tool).symlink_to(found)
+    fake_home = scratch / "home"
+    fake_home.mkdir()
+    root = scratch / "root"
+    proc = _run_setup(
+        path_env=os.pathsep.join([str(stub_dir), str(tool_dir)]),
+        home=fake_home,
+        root=root,
+        extra_env={"OM_STOP_AFTER_PYTHON_INSTALL": "1"},
+    )
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert f"selected python: {expected}" in proc.stdout, proc.stdout
+    installed = [
+        line for line in proc.stdout.splitlines()
+        if line.startswith("installed python: ")
+    ]
+    assert len(installed) == 1, proc.stdout
+    selected = installed[0].removeprefix("installed python: ")
+    assert selected.startswith(str(root)), proc.stdout
+    # The installed python is real: it reports 3.12.3.
+    check = subprocess.run(
+        [selected, "-c",
+         "import sys; print('.'.join(map(str, sys.version_info[:3])))"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=60,
+    )
+    assert check.returncode == 0, check.stderr
+    assert check.stdout.strip() == "3.12.3", check.stdout
+    # Nothing was written to either HOME's .local/bin.
+    fake_bin = fake_home / ".local" / "bin"
+    if fake_bin.is_dir():
+        assert not any(
+            p.name.startswith("python") for p in fake_bin.iterdir()
+        ), sorted(p.name for p in fake_bin.iterdir())
+    after = (
+        sorted(p.name for p in real_local_bin.iterdir())
+        if real_local_bin.is_dir()
+        else None
+    )
+    assert after == before, (
+        f"the real ~/.local/bin changed during the run: before={before}, after={after}"
+    )
