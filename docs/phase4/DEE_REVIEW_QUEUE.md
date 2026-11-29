@@ -23,7 +23,9 @@ CaDiCaL `cd195` / 1.9.5 via PySAT, Linux x86_64.
 **Update 2026-11-29:** entries added for PR #48 (merge `f381d53`)
 and PR #49 (merge `110ab68`) plus Lumi's item 11 preflight re-run,
 so the queue now covers PRs #39–#49. Nothing in the earlier
-entries was changed.
+entries was changed. **Update 2026-11-29:** entry added
+for PR #57 (merge `4aedbea`), so the queue covers PRs #39–#49
+plus #57; PRs #50–#56 are still not queued.
 
 Full suite, with drat-trim (expected at `05fffc0`: **783 passed / 2
 xfailed**, verified by Nova 2026-11-28):
@@ -381,7 +383,62 @@ PYTHONPATH=<repo>/lab <python> -m pytest tests/ -q -rs -rx --no-header -p no:cac
   Nova 2026-11-29): **786 passed / 2 xfailed** with drat-trim,
   **782 passed / 4 skipped / 2 xfailed** without.
 
-## Lumi's item 11 preflight re-run (2026-11-29)
+## PR #57 — Gate E: citation checker for docs/phase4 + CI wiring
+
+- **Merge commit:** `4aedbea`. **Branch commits:** `59f3e46`
+  ("Gate E e14q: citation checker for docs/phase4 + CI wiring")
+  and `35d76eb` ("Gate E e14q: fix the one real citation error
+  the checker found").
+- **Files touched:** `lab/om_lab/citation_check.py` (new, 349
+  lines), `docs/phase4/citation_allowlist.txt` (new, 107 lines),
+  `lab/tests/test_nova_citation_check.py` (new, 156 lines),
+  `.github/workflows/ci.yml` (fetch-depth 0 + a citation-check
+  step), `docs/phase4/DEE_REVIEW_QUEUE.md` (one-line fix).
+- **What to check:** the checker (`python -m
+  om_lab.citation_check`, stdlib only, offline) scans
+  `docs/phase4/*.md` recursively and reports three things: (1)
+  7–40 hex tokens that do not resolve to a commit (one batched
+  `git cat-file --batch-check` call); (2) "PR #N merge <hash>"
+  pairs whose merge subject does not name PR #N (one batched
+  `git log` call; a hash that does not resolve is reported by
+  check 1 only, not twice); (3) cited `test_*` ids that are
+  neither a test function nor a test module under `lab/tests`.
+  Exit 0 clean, 1 findings, 2 usage/environment error. The
+  allowlist (`docs/phase4/citation_allowlist.txt`, sections
+  `[hashes]` and `[tests]`, one token per line, every entry with
+  a comment) holds the 25 non-commit hex tokens and 19 non-test
+  ids the survey found; a missing allowlist fails closed (exit
+  2). Running it on the current docs reports `OK: 21 doc(s), no
+  citation problems` in ~0.7 s; it found exactly one real error,
+  a misspelled preflight test name in this queue (fixed in
+  `35d76eb` to `test_preflight_report_carries_per_cell_breakdown`,
+  `lab/tests/test_freeze_enforcement.py:473`; the exact wrong
+  name is in that commit's diff). The CI step needs
+  full history: on a depth-1 shallow clone the checker reports
+  461 spurious findings, so the checkout now uses
+  `fetch-depth: 0` (repo: 152 commits). Answer each question
+  yes or no, in your own words:
+  1. Can the PR/merge pairing rule pair a merge with the wrong
+     PR — for example a line where the PR before an enclosing
+     paren does not own the merge, or a merge cited with no PR
+     on its line (which the checker skips entirely)?
+  2. Does a missing or malformed allowlist really fail closed
+     (exit 2), with no path that silently passes without the
+     allowlist?
+  3. Could anything the checker skips hide a bad citation — glob
+     patterns (`test_g24_*`), hex inside longer words (word
+     boundaries), 64-hex sha256s (over 40 chars, never
+     extracted), or merge mentions with no PR on the line?
+  4. Is the allowlist sound — could any of the 25 allowlisted
+     hex tokens actually be a commit, and could any of the 19
+     allowlisted test ids hide a test that should exist in the
+     repo (for example the PR #10 reproduction names)?
+  5. Is the CI wiring sound — does the check run on the merged
+     result with full history, and would it have caught the one
+     real error (the preflight name) if that fix had been
+     missing?
+- **Commands:**
+  ```\n  cd <repo>\n  PYTHONPATH=<repo>/lab <python> -m om_lab.citation_check\n  cd <repo>/lab\n  PYTHONPATH=<repo>/lab <python> -m pytest tests/test_nova_citation_check.py -q --no-header -p no:cacheprovider\n  ```\n  The checker must report `OK: 21 doc(s), no citation\n  problems`; the 9 new tests must pass. To probe a failure\n  yourself, cite a bad hash in a scratch doc under\n  `docs/phase4/` and rerun the checker (exit 1, kind `hash`),\n  then delete the scratch doc. To spot-check one allowlisted\n  entry, `git cat-file -e ae5de307^{commit}` must fail (it is a\n  sha256 prefix, not a commit); repeat for any entry you doubt.\n  Full suite at `500ab05` (verified by Nova 2026-11-29): **815\n  passed / 2 xfailed** with drat-trim, **811 passed / 4 skipped\n  / 2 xfailed** without (806/802 before + 9 new tests).\n\n## Lumi's item 11 preflight re-run (2026-11-29)
 
 - **Record:**
   `verification/item11_lumi_preflight_rerun_2026-11-29.txt` —
