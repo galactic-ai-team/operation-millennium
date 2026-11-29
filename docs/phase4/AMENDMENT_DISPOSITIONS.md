@@ -17,6 +17,13 @@ Nothing is approved until Dee cross-reviews these proposals and Lumi
 decides each one. Dee is at a usage limit until Nov 29 12:00, so her
 review is still owed for every entry below.
 
+**Evidence added 2026-11-29:** each entry below now carries an
+"Evidence at `183e964`" line (base `dev` @ `183e964`, merge of PR
+#50), naming the exact code path and test id that show the amended
+behavior is implemented, or NO TEST where none exists. One new test
+was added in that mbox (A-3, response recomputation); the
+dispositions themselves are unchanged and still PROPOSED (Nova).
+
 **Claim levels.** The amendment facts quoted here are [Empirical
 Observation] from repo inspection (the companion draft and git
 history at the stated base). The dispositions themselves are
@@ -94,6 +101,13 @@ names what remains open.
 - **What remains.** Dee cross-review; Lumi decision; if adopted,
   implement I32 in `analyze_width.py` with tests before the freeze
   (the implementing PR is not part of this mbox).
+- **Evidence at `183e964` (Empirical Observation): NO TEST —
+  behavior not implemented.** `lab/om_lab/analyze_width.py:728–729`
+  reports `improvement_m2` and `improvement_m3` only; no I32 field
+  (`improvement_m3_vs_m2` or similar) exists anywhere in
+  `lab/om_lab/` (grep for `I32` returns nothing). No test can pin a
+  field that does not exist; implementing I32 is a separate code
+  change, not part of this mbox.
 
 ### A-8 — Reproduction policy (A08)
 
@@ -130,6 +144,20 @@ names what remains open.
   the more favorable rerun.
 - **What remains.** Dee cross-review; Lumi decision; if adopted,
   record the rule in the runner report (procedural, no code).
+- **Evidence at `183e964` (Empirical Observation):** implemented
+  half — `freeze.build_stage_a` refuses when the
+  independent-reproduction hash differs
+  (`lab/om_lab/freeze.py:654–655`, "the independent reproduction
+  hash differs from the training-record hash") and
+  `freeze.verify_stage_a` refuses a Stage A whose reproduction
+  hash does not match (`freeze.py:834–837`, "not independently
+  reproduced"); pinned by
+  `tests/test_freeze_enforcement.py::test_build_stage_a_refuses[not-reproduced]`
+  and
+  `tests/test_freeze_enforcement.py::test_stage_a_tampered_field_refused_even_when_re_signed[training-not-reproduced]`.
+  Procedural half (retain both results, do-not-replace) has no code
+  path and no test by design — it is a procedure to record, not
+  behavior to pin.
 
 ### A-9 — Post-unblinding failures invalidate the disposition (A09)
 
@@ -166,6 +194,15 @@ names what remains open.
   only caps analyses offered on a legacy manifest.
 - **What remains.** Dee cross-review; Lumi decision; if adopted,
   record the rule in the runner report (procedural, no code).
+- **Evidence at `183e964` (Empirical Observation): NO TEST —
+  behavior not implemented.** No code path or doc states the
+  post-unblinding rule; the only use of "unblinding" in code is a
+  comment (`lab/om_lab/width_experiment.py:54`, "unblinding, not
+  cryptographic blinding"). The adjacent A-10 cap
+  (`analyze_width.analyze_records`,
+  `LEGACY_MANIFEST_CAP_REASON`) does not cover post-unblinding
+  failures. Recording the rule is a separate (procedural) change,
+  not part of this mbox.
 
 ## Partial amendments
 
@@ -205,6 +242,22 @@ names what remains open.
   validation is load-bearing for the evidence already delivered.
 - **What remains.** Dee's independent review of PR #26; Lumi's
   confirmation that the review closes the Partial status.
+- **Evidence at `183e964` (Empirical Observation):** code —
+  `analyze_width.validate_record_types`
+  (`lab/om_lab/analyze_width.py:1955`, strict types, no coercion),
+  `validate_population_identity` (`:2158`, exact expected record
+  set), `analyze_records` (`:2282`, official path) and
+  `records_to_rows` / `make_row` (`:2352` / `:258`; row `y` is
+  `capped_log_effort(decisions, timed_out, budget)` at `:311`,
+  never read from the record's `y` field). Tests —
+  `tests/test_nova_gate_d_attacks.py::test_replace_all_test_ids_rejected`,
+  `::test_swap_seeds_between_instances_rejected`,
+  `::test_strict_record_types_reject_coercible_values`,
+  `::test_string_false_rejected_on_the_official_path`,
+  `::test_error_record_forces_official_inconclusive`, and
+  `::test_supplied_y_is_ignored_and_recomputed_from_decisions`
+  (added in this mbox: tampering every record's `y` to 0.0 leaves
+  rows and summary identical).
 
 ### A-4 — Undefined bootstrap replicates yield INCONCLUSIVE (A04)
 
@@ -232,6 +285,13 @@ names what remains open.
   would be misreported as an interval including zero.
 - **What remains.** The assigned Dee review of PR #15; Lumi's
   confirmation that the review closes the Partial status.
+- **Evidence at `183e964` (Empirical Observation):** code —
+  `analyze_width.primary_disposition` reports "bootstrap
+  unavailable" when the bootstrap is undefined
+  (`lab/om_lab/analyze_width.py:1036`); test —
+  `tests/test_width_features.py::test_DEE_R9_02_bootstrap_none_reason_is_unavailable`
+  (:786, asserts INCONCLUSIVE with "bootstrap unavailable" and no
+  "includes zero").
 
 ### A-6 — Two-stage freeze + trusted analysis handoff (A06)
 
@@ -271,6 +331,18 @@ names what remains open.
   would go with it.
 - **What remains.** Dee's regression review of PR #34/#36; Lumi's
   final acceptance (the step Ace's re-review used to occupy).
+- **Evidence at `183e964` (Empirical Observation):** code —
+  `freeze.build_stage_a` (`lab/om_lab/freeze.py:608`),
+  `freeze.authorize` (`:975`),
+  `analyze_width.build_analysis_handoff`
+  (`lab/om_lab/analyze_width.py:1343`); tests —
+  `tests/test_freeze_enforcement.py::test_two_stage_freeze_issues_an_authorisation_for_exactly_this_stage_a`
+  (:110, asserts Stage B `status == 'FROZEN'`,
+  `confirmatory_authorized is True` and the `stage_a_sha256`
+  binding) and
+  `tests/test_stage_ab_chain_e2e.py::test_authorised_synthetic_chain_reaches_the_primary_disposition`
+  (:120, full synthetic Stage A → preflight → authorize → handoff
+  → analysis chain).
 
 ### A-10 — INCONCLUSIVE cap on legacy-manifest confirmatory analysis
 
@@ -299,6 +371,16 @@ names what remains open.
   lives in `analyze_records`, not `analyze_rows`, so production
   entrypoints must call `analyze_records` for the cap to apply.
 - **What remains.** Dee cross-review of PR #41.
+- **Evidence at `183e964` (Empirical Observation):** code — the cap
+  in `analyze_width.analyze_records`
+  (`LEGACY_MANIFEST_CAP_REASON`,
+  `lab/om_lab/analyze_width.py:2274`, applied at `:2347`); tests —
+  `tests/test_nova_gate_d_attacks.py::test_official_path_caps_legacy_manifest_at_inconclusive`
+  (:189, PASS-numbers population capped at INCONCLUSIVE) plus the
+  break-it tests
+  `::test_legacy_manifest_with_forged_handoff_field_still_capped`
+  (:219), `::test_env_vars_do_not_switch_the_cap_off` (:240) and
+  `::test_cli_legacy_manifest_with_pass_numbers_is_capped` (:261).
 
 ### A-11 — Offered manifest must be the frozen record's own (Gate E item 12)
 
@@ -330,6 +412,18 @@ names what remains open.
   mismatched manifest would be silently accepted as a cross-check
   instead of refused.
 - **What remains.** Dee cross-review of PR #40.
+- **Evidence at `183e964` (Empirical Observation):** code —
+  `analyze_width.validate_reproducibility_manifest_against_stage_a`
+  (`lab/om_lab/analyze_width.py:1581`); tests —
+  `tests/test_nova_manifest_restriction.py::test_valid_manifest_inside_freeze_dir_passes`
+  (:133) and the refusals
+  `::test_manifest_outside_freeze_dir_refused` (:145),
+  `::test_tampered_source_hash_refused` (:156),
+  `::test_tampered_fitted_model_hash_refused` (:167),
+  `::test_tampered_environment_refused` (:177),
+  `::test_symlink_escape_refused` (:189),
+  `::test_manifest_from_different_freeze_refused` (:203) and
+  `::test_cli_refuses_mismatched_manifest_with_handoff` (:223).
 
 ### A-12 — Handoff enforces the runner's integrity verdicts (D02-R3)
 
@@ -359,6 +453,15 @@ names what remains open.
   in the runner report), so rejecting A-12 leaves no integrity
   gate on the handoff at all.
 - **What remains.** Dee regression review of PR #37.
+- **Evidence at `183e964` (Empirical Observation):** code —
+  `analyze_width.build_analysis_handoff` via `_require_integrity`
+  (`lab/om_lab/analyze_width.py:1304`; refuses unless
+  `integrity.passed is True` at `:1325` and
+  `integrity.verification_gate_ready is True` at `:1334`); tests —
+  `tests/test_nova_analysis_handoff.py::test_test_run_integrity_failure_refused`
+  (:300), `::test_combine_integrity_failure_refused` (:319),
+  `::test_verification_gate_not_ready_refused` (:338) and
+  `::test_missing_integrity_verdict_refused` (:352).
 
 ## What item 3 needs after this document
 
