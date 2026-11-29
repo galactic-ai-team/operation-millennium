@@ -24,6 +24,13 @@ behavior is implemented, or NO TEST where none exists. One new test
 was added in that mbox (A-3, response recomputation); the
 dispositions themselves are unchanged and still PROPOSED (Nova).
 
+**Update 2026-11-29 (base `dev` @ `5605358`, merge of PR #52):
+Lumi decided A-5 (implement now, before any freeze) and A-9
+(record as a procedural rule). This mbox implements both: A-5's
+"Current state", "What remains" and evidence line are updated
+below, as are A-9's. The dispositions themselves are unchanged
+and still PROPOSED (Nova) until Dee's cross-review.**
+
 **Claim levels.** The amendment facts quoted here are [Empirical
 Observation] from repo inspection (the companion draft and git
 history at the stated base). The dispositions themselves are
@@ -47,9 +54,9 @@ names what remains open.
 
 | ID | Amendment | Proposed disposition | What remains |
 |----|-----------|----------------------|--------------|
-| A-5 | Secondary reporting, explicit denominators (I32) | Adopt-with-change — report I32 as a secondary statistic, not a gate | Dee review; Lumi decision; implement I32 + tests |
+| A-5 | Secondary reporting, explicit denominators (I32) | Adopt-with-change — report I32 as a secondary statistic, not a gate | Lumi decided 2026-11-29: implement now, before any freeze; implemented in this mbox; Dee cross-review pending |
 | A-8 | Reproduction policy | Adopt | Dee review; Lumi decision; record the procedural rule |
-| A-9 | Post-unblinding failures invalidate the disposition | Adopt | Dee review; Lumi decision; record the procedural rule |
+| A-9 | Post-unblinding failures invalidate the disposition | Adopt | Lumi decided 2026-11-29: record as a procedural rule; recorded in `docs/RULES.md` §6 in this mbox; Dee cross-review pending |
 | A-3 | Population identity, strict types, response recomputation | Adopt (as implemented) | Dee's independent review of PR #26 |
 | A-4 | Undefined bootstrap replicates yield INCONCLUSIVE | Adopt (as implemented) | Assigned Dee review of PR #15 |
 | A-6 | Two-stage freeze + trusted analysis handoff | Adopt (as implemented) | Dee's regression review; Lumi's final acceptance |
@@ -70,8 +77,14 @@ names what remains open.
   `docs/phase4/ADVERSARIAL_REVIEW_01.md` §3 B5.5 and §5 A05.
 - **Current state.** I20 and I30 already exist in substance:
   `lab/om_lab/analyze_width.py` reports `improvement_m2` =
-  1 − MAE2/MAE0 and `improvement_m3` = 1 − MAE3/MAE0. Only I32
-  was never implemented. The pilot numbers (M2 +0.167, M3 +0.127,
+  1 − MAE2/MAE0 and `improvement_m3` = 1 − MAE3/MAE0. I32 is now
+  implemented too (this mbox, Lumi's decision 2026-11-29):
+  `evaluate()` returns `improvement_m3_vs_m2` = 1 − MAE3/MAE2
+  with `improvement_m3_vs_m2_numerator_mae_m3` (MAE3) and
+  `improvement_m3_vs_m2_denominator_mae_m2` (MAE2) reported
+  alongside it, and the four fields are copied into the analysis
+  summary's `evaluation` (so they appear in
+  `width_analysis.json`). The pilot numbers (M2 +0.167, M3 +0.127,
   hence I32 ≈ −0.048) appear only in the review, not in any
   analysis output.
 - **Proposed disposition: ADOPT-WITH-CHANGE (PROPOSED, Nova).**
@@ -98,16 +111,29 @@ names what remains open.
   implicit, and a reader of the secondary results could conclude
   width helps once degree is accounted for when the numbers say
   the opposite. No disposition, gate or fit changes either way.
-- **What remains.** Dee cross-review; Lumi decision; if adopted,
-  implement I32 in `analyze_width.py` with tests before the freeze
-  (the implementing PR is not part of this mbox).
-- **Evidence at `183e964` (Empirical Observation): NO TEST —
-  behavior not implemented.** `lab/om_lab/analyze_width.py:728–729`
-  reports `improvement_m2` and `improvement_m3` only; no I32 field
-  (`improvement_m3_vs_m2` or similar) exists anywhere in
-  `lab/om_lab/` (grep for `I32` returns nothing). No test can pin a
-  field that does not exist; implementing I32 is a separate code
-  change, not part of this mbox.
+- **What remains.** Dee cross-review. Lumi decided 2026-11-29:
+  implement now, before any freeze; implemented in this mbox
+  (`analyze_width.py` + 3 tests, see the evidence line). Nothing
+  further is owed on A-5 except Dee's review.
+- **Evidence at `5605358` (Empirical Observation):** code —
+  `lab/om_lab/analyze_width.py::evaluate()` computes I32
+  (`improvement_m3_vs_m2`, 1 − MAE3/MAE2) with its numerator and
+  denominator as explicit fields and a reason field that is null
+  when the value is defined; MAE2 == 0 reports null with the
+  reason "mae_m2 is zero ... the ratio is undefined" and never
+  divides. The four fields are copied into the summary's
+  `evaluation` and printed by the CLI when defined. I32 is never
+  read by `primary_disposition` (which reads only
+  `evaluation["improvement"]`), so it cannot gate or feed the
+  disposition; no fit is touched. No bootstrap CI for I32,
+  matching `improvement_m2`/`improvement_m3`, which likewise have
+  none — the bootstrap covers the primary improvement only.
+  Tests — `tests/test_width_features.py::test_i32_hand_computed_m3_vs_m2_improvement`
+  (MAE2 29/60, MAE3 1/15, I32 25/29 on a hand-computed fixture),
+  `::test_i32_is_null_with_a_reason_when_mae_m2_is_zero`,
+  `::test_primary_disposition_identical_with_i32_present_or_removed`
+  (stripping the four I32 keys from the evaluation leaves the
+  primary disposition identical).
 
 ### A-8 — Reproduction policy (A08)
 
@@ -169,9 +195,16 @@ names what remains open.
   claim requires a new registered protocol and a fresh held-out
   population. Proposed in
   `docs/phase4/ADVERSARIAL_REVIEW_01.md` §5 A09.
-- **Current state.** No implementation was found in code or docs.
-  The A-10 INCONCLUSIVE cap is adjacent but is not this rule: it
-  caps legacy-manifest analyses and does not cover
+- **Current state.** The rule is now recorded in `docs/RULES.md`
+  §6 (this mbox, Lumi's decision 2026-11-29): a material failure
+  found after unblinding invalidates the disposition (record
+  INCONCLUSIVE, publish the failure), is never repaired and
+  re-run on the same exposed population, and a new confirmatory
+  claim needs a new registered protocol and a fresh held-out
+  population. It is procedural only — no code guard enforces it,
+  because no code can know a failure was discovered after
+  unblinding. The A-10 INCONCLUSIVE cap is adjacent but is not
+  this rule: it caps legacy-manifest analyses and does not cover
   post-unblinding failures.
 - **Proposed disposition: ADOPT (PROPOSED, Nova).**
 - **Reasoning.** This is the honest-failure rule, and it is the
@@ -192,17 +225,19 @@ names what remains open.
   reanalysis and no rule requiring a fresh population for a new
   confirmatory claim. The A-10 cap would not fill the gap — it
   only caps analyses offered on a legacy manifest.
-- **What remains.** Dee cross-review; Lumi decision; if adopted,
-  record the rule in the runner report (procedural, no code).
-- **Evidence at `183e964` (Empirical Observation): NO TEST —
-  behavior not implemented.** No code path or doc states the
-  post-unblinding rule; the only use of "unblinding" in code is a
-  comment (`lab/om_lab/width_experiment.py:54`, "unblinding, not
-  cryptographic blinding"). The adjacent A-10 cap
+- **What remains.** Dee cross-review. Lumi decided 2026-11-29:
+  record as a procedural rule; recorded in `docs/RULES.md` §6 in
+  this mbox. Nothing further is owed on A-9 except Dee's review.
+- **Evidence at `5605358` (Empirical Observation):** the rule as
+  written in `docs/RULES.md` §6 (new section "Post-unblinding
+  rule (A-9)", PROPOSED (Nova), frozen preregistration
+  untouched). No code guard: none fits naturally — the code
+  cannot distinguish a failure discovered after unblinding from
+  any other re-run, so a guard would be theater; the nearest code
+  enforcement remains the A-10 cap
   (`analyze_width.analyze_records`,
-  `LEGACY_MANIFEST_CAP_REASON`) does not cover post-unblinding
-  failures. Recording the rule is a separate (procedural) change,
-  not part of this mbox.
+  `LEGACY_MANIFEST_CAP_REASON`), which does not cover
+  post-unblinding failures. Procedural only, as decided.
 
 ## Partial amendments
 
@@ -477,9 +512,11 @@ names what remains open.
    item 3 (Status column) to record the decisions; the checklist
    item stays "Not done" until all nine are decided and the
    outstanding Dee reviews are in.
-4. **If A-5 is adopted:** the I32 implementation is a separate
-   change (code + tests in `analyze_width.py`), to be delivered
-   and reviewed before the freeze; it is not part of this mbox.
+4. **A-5 implemented in this mbox (dev `5605358`):** Lumi decided
+   2026-11-29 to implement I32 now, before any freeze. The
+   implementation (code + tests in `analyze_width.py` /
+   `test_width_features.py`) was delivered in the mbox on dev
+   `5605358`; it is not a separate future change.
 5. **Open items not decided here.** The companion draft's open
    items 1, 4, 5 and 8 (Lumi's approval of the preregistration
    itself; the `replies/` files not being in the repo; Nova's PR
