@@ -1,4 +1,4 @@
-"""Check the citations in docs/phase4/*.md against the repo.
+"""Check the citations in docs/phase4/*.md and docs/*.md against the repo.
 
 Three checks, all offline (git + the filesystem, no network):
 
@@ -14,6 +14,15 @@ Three checks, all offline (git + the filesystem, no network):
 3. Test ids. Every cited ``test_*`` name must be a test function
    defined under lab/tests, or a test module (``test_*.py``), unless
    it is listed in the allowlist file.
+
+By default the scan covers ``docs/phase4`` (recursively) plus the
+top-level ``docs/*.md`` files (``docs/RULES.md``, ``docs/ROADMAP.md``,
+...). It deliberately does NOT cover ``docs/phase1``–``phase3`` or
+``phase5``: those hold literature and runner records whose citations
+(a long tail of paper IDs and non-test identifiers) have not been
+surveyed, and extending the scan there is a separate decision.
+``--docs-dir`` (repeatable, each a file or a directory) replaces the
+default scan list.
 
 Pairing rule for check 2. A "merge <hash>" mention belongs to the PR
 that owns the clause it sits in: if the mention is inside
@@ -64,7 +73,6 @@ PR_RE = re.compile(r"PR #(\d+)")
 MERGE_RE = re.compile(r"merge `?([0-9a-f]{7,40})`?")
 TEST_DEF_RE = re.compile(r"^(?:async )?def (test_[A-Za-z0-9_]+)", re.MULTILINE)
 
-DEFAULT_DOCS_DIRNAME = "docs/phase4"
 DEFAULT_TESTS_DIRNAME = "lab/tests"
 ALLOWLIST_FILENAME = "citation_allowlist.txt"
 
@@ -78,11 +86,13 @@ class Finding:
     line: int
     message: str
 
-    def render(self, docs_dir: Path) -> str:
-        try:
-            rel = self.path.relative_to(docs_dir)
-        except ValueError:
-            rel = self.path
+    def render(self, base: Path | None = None) -> str:
+        rel = self.path
+        if base is not None:
+            try:
+                rel = self.path.relative_to(base)
+            except ValueError:
+                pass
         return f"{rel}:{self.line}: {self.kind}: {self.message}"
 
 
@@ -205,20 +215,32 @@ def owner_pr(line: str, merge_pos: int) -> str | None:
     return before[-1] if before else None
 
 
-def scan_docs(docs_dir: Path) -> list[Path]:
-    """All *.md files under docs_dir, recursively, sorted."""
-    return sorted(p for p in docs_dir.rglob("*.md") if p.is_file())
+def scan_docs(paths: Path | list[Path]) -> list[Path]:
+    """All *.md files under the given files/directories, sorted, deduplicated.
+
+    A directory is scanned recursively; a single *.md file is taken
+    as-is. Anything else is ignored.
+    """
+    if isinstance(paths, Path):
+        paths = [paths]
+    found: set[Path] = set()
+    for path in paths:
+        if path.is_file() and path.suffix == ".md":
+            found.add(path)
+        elif path.is_dir():
+            found.update(p for p in path.rglob("*.md") if p.is_file())
+    return sorted(found)
 
 
 def check_docs(
-    docs_dir: Path, repo: Path, tests_dir: Path, allowlist: Allowlist
+    docs_paths: Path | list[Path], repo: Path, tests_dir: Path, allowlist: Allowlist
 ) -> list[Finding]:
     """Run all three checks over the docs. Findings are sorted by file, line, kind."""
     findings: list[Finding] = []
     hex_mentions: list[tuple[Path, int, str]] = []
     test_mentions: list[tuple[Path, int, str]] = []
     pair_mentions: list[tuple[Path, int, str, str]] = []
-    for path in scan_docs(docs_dir):
+    for path in scan_docs(docs_paths):
         for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             for m in HEX_RE.finditer(line):
                 hex_mentions.append((path, lineno, m.group(0)))
@@ -298,23 +320,33 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--root", type=Path, default=None,
                         help="repo root (default: git top level of the current directory)")
-    parser.add_argument("--docs-dir", type=Path, default=None,
-                        help="docs directory to scan (default: <root>/docs/phase4)")
+    parser.add_argument("--docs-dir", type=Path, default=None, action="append",
+                        help="file or directory to scan (repeatable; default: <root>/docs/phase4 "
+                             "plus the top-level <root>/docs/*.md files)")
     parser.add_argument("--tests-dir", type=Path, default=None,
                         help="test directory to index (default: <root>/lab/tests)")
     parser.add_argument("--allowlist", type=Path, default=None,
-                        help="allowlist file (default: <docs-dir>/citation_allowlist.txt)")
+                        help="allowlist file (default: <root>/docs/phase4/citation_allowlist.txt)")
     return parser
+
+
+def default_docs_paths(root: Path) -> list[Path]:
+    """The default scan: docs/phase4 (recursive) plus top-level docs/*.md."""
+    docs = root / "docs"
+    paths: list[Path] = [docs / "phase4"]
+    paths.extend(sorted(docs.glob("*.md")))
+    return paths
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     root = args.root if args.root is not None else find_repo_root(Path.cwd())
-    docs_dir = args.docs_dir if args.docs_dir is not None else root / DEFAULT_DOCS_DIRNAME
+    docs_paths: list[Path] = args.docs_dir if args.docs_dir is not None else default_docs_paths(root)
     tests_dir = args.tests_dir if args.tests_dir is not None else root / DEFAULT_TESTS_DIRNAME
-    allowlist_path = args.allowlist if args.allowlist is not None else docs_dir / ALLOWLIST_FILENAME
-    if not docs_dir.is_dir():
-        print(f"error: docs directory not found: {docs_dir}", file=sys.stderr)
+    allowlist_path = args.allowlist if args.allowlist is not None else root / "docs" / "phase4" / ALLOWLIST_FILENAME
+    scanned = scan_docs(docs_paths)
+    if not scanned:
+        print(f"error: no .md files found under: {', '.join(str(p) for p in docs_paths)}", file=sys.stderr)
         return 2
     if not tests_dir.is_dir():
         print(f"error: tests directory not found: {tests_dir}", file=sys.stderr)
@@ -334,12 +366,13 @@ def main(argv: list[str] | None = None) -> int:
     if git(root, "rev-parse", "--git-dir").returncode != 0:
         print(f"error: not a git repository: {root}", file=sys.stderr)
         return 2
-    findings = check_docs(docs_dir, root, tests_dir, allowlist)
+    findings = check_docs(docs_paths, root, tests_dir, allowlist)
     if not findings:
-        print(f"OK: {len(scan_docs(docs_dir))} doc(s), no citation problems")
+        print(f"OK: {len(scanned)} doc(s), no citation problems")
         return 0
+    render_base = root / "docs" if (root / "docs").is_dir() else None
     for finding in findings:
-        print(finding.render(docs_dir))
+        print(finding.render(render_base))
     n_files = len({f.path for f in findings})
     print(f"{len(findings)} citation problem(s) in {n_files} file(s)", file=sys.stderr)
     return 1

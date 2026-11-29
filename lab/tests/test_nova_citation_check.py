@@ -154,3 +154,22 @@ def test_malformed_allowlist_fails_closed(repo: dict[str, object]) -> None:
         "deadbee\n[hashes]\n", encoding="utf-8"
     )
     assert cc.main(["--root", str(repo["root"])]) == 2
+
+
+def test_default_scan_covers_top_level_docs(repo: dict[str, object]) -> None:
+    # A top-level docs/*.md file is in the default scan (docs/phase4
+    # plus top-level docs/*.md), so a bad hash there fails the run.
+    top = Path(repo["root"]) / "docs" / "top.md"
+    top.write_text("Implemented in commit `deadbee`.\n", encoding="utf-8")
+    assert cc.main(["--root", str(repo["root"])]) == 1
+    # ... and a good citation there passes.
+    top.write_text(f"Implemented in commit `{repo['head']}`.\n", encoding="utf-8")
+    assert cc.main(["--root", str(repo["root"])]) == 0
+
+
+def test_docs_dir_accepts_a_single_file(repo: dict[str, object]) -> None:
+    top = Path(repo["root"]) / "docs" / "top.md"
+    top.write_text("Implemented in commit `deadbee`.\n", encoding="utf-8")
+    assert cc.main(["--root", str(repo["root"]), "--docs-dir", str(top)]) == 1
+    assert cc.check_docs([top], Path(repo["root"]), Path(repo["tests"]),
+                         cc.load_allowlist(Path(repo["docs"]) / "citation_allowlist.txt")) != []

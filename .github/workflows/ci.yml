@@ -37,8 +37,9 @@ jobs:
 
       - name: Check phase-4 doc citations
         # Offline, ~1 s: verifies cited commit hashes, PR/merge pairs
-        # and test ids in docs/phase4 against the repo. Needs the full
-        # history fetched above.
+        # and test ids against the repo — docs/phase4 plus the
+        # top-level docs/*.md (the checker's default scan). Needs the
+        # full history fetched above.
         run: python -m om_lab.citation_check
 
       - name: Smoke-test 3-SAT phase transition script
