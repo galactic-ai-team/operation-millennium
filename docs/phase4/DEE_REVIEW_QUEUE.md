@@ -404,7 +404,7 @@ PYTHONPATH=<repo>/lab <python> -m pytest tests/ -q -rs -rx --no-header -p no:cac
   repo tests that prove the same guards independently are
   `test_preflight_touches_no_solver_or_outcome_path`,
   `test_preflight_fails_when_schedule_count_is_not_840` and
-  `test_preflight_reports_per_cell_breakdown`.
+  `test_preflight_report_carries_per_cell_breakdown`.
 - **Commands:**
   ```
   cd <repo>/lab
