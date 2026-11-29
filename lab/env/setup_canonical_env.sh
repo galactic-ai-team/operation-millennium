@@ -28,9 +28,18 @@
 # tells you to set OM_CANONICAL_ENV_ROOT.
 #
 # Python 3.12.3 is found in this order:
-#   1. a `python3.12` / `python3` / `python` on PATH that reports exactly 3.12.3
+#   1. a `python3.12` / `python3` / `python` on PATH that reports exactly
+#      3.12.3 AND whose stdlib imports (encodings, ensurepip). Each
+#      candidate is resolved to its real path first: a bare symlink
+#      left by an earlier uv install (e.g. ~/.local/bin/python3.12)
+#      reports the version when run directly, but a venv made from it
+#      records home=<the symlink's directory> and then cannot find
+#      the stdlib ("No module named 'encodings'" from ensurepip).
+#      A candidate that fails either check is skipped; every match on
+#      PATH is tried before falling through to uv.
 #   2. uv (standalone 0.13.10, downloaded into the root, hash-verified):
-#      `uv python install 3.12.3` into $ROOT/python
+#      `uv python install 3.12.3` into $ROOT/python (validated the
+#      same way before the venv is made)
 # pyenv is NOT implemented: uv covers the missing-interpreter case, and
 # pinning a pyenv commit was not verified. If uv cannot run on the box,
 # install CPython 3.12.3 yourself (free: python.org / deadsnakes) and
@@ -45,6 +54,9 @@
 #
 # Test hook: OM_FORCE_PYTHON_SOURCE=uv forces the uv path even when a
 # system 3.12.3 exists (exercises the downloader; not for normal use).
+# Test hook: OM_STOP_AFTER_PYTHON_SELECTION=1 stops after interpreter
+# selection and prints the chosen path (used by the test suite to test
+# selection without building the whole environment).
 #
 # Claim level: the script's outputs are Empirical Observation (it measures
 # and records the environment it builds). Nothing here claims anything
@@ -120,17 +132,49 @@ mkdir -p "${ROOT}/pip-cache" "${ROOT}/uv-cache" "${ROOT}/python" "${ROOT}/bin" "
 # --- Python 3.12.3 --------------------------------------------------------
 python_version_of() { "$1" -c "import sys; print('.'.join(map(str, sys.version_info[:3])))" 2>/dev/null || echo ""; }
 
+# python_usable <path>: resolve the interpreter to its real path and check
+# it is a usable CPython 3.12.3. Prints the resolved path on success.
+# Two checks, both needed (Lumi's box, 2026-11-28): the version check
+# alone is not enough, and the path must be resolved before the venv is
+# made. A bare symlink left by an earlier uv install (e.g.
+# ~/.local/bin/python3.12) reports 3.12.3 when run directly, but a venv
+# made from it records home=<the symlink's directory> and then cannot
+# find the stdlib ("No module named 'encodings'" from ensurepip).
+# Resolving first makes the venv's home the real install's bin dir.
+# The stdlib check (`import encodings, ensurepip`) rejects an interpreter
+# whose stdlib is missing or broken outright. A candidate that fails
+# either check is skipped, never fatal by itself.
+python_usable() {
+    local raw="$1" real v
+    real="$(readlink -f "${raw}" 2>/dev/null || echo "${raw}")"
+    [ -x "${real}" ] || return 1
+    v="$(python_version_of "${real}")"
+    [ "${v}" = "${EXPECTED_PYTHON}" ] || return 1
+    "${real}" -c "import encodings, ensurepip" >/dev/null 2>&1 || return 1
+    printf '%s' "${real}"
+    return 0
+}
+
 PYTHON_BIN=""
 if [ "${OM_FORCE_PYTHON_SOURCE:-}" != "uv" ]; then
     for cand in python3.12 python3 python; do
-        if command -v "${cand}" >/dev/null 2>&1; then
-            v="$(python_version_of "$(command -v "${cand}")")"
-            if [ "${v}" = "${EXPECTED_PYTHON}" ]; then
-                PYTHON_BIN="$(command -v "${cand}")"
-                say "found CPython ${EXPECTED_PYTHON} on PATH: ${PYTHON_BIN}"
-                break
+        # type -a -P lists every match on PATH, in order: a broken
+        # symlink early on PATH must not shadow a good interpreter
+        # later on PATH. (bash's `command -v` has no -a flag, so it
+        # cannot list all matches; `type -a -P` is the bash way.)
+        while IFS= read -r raw; do
+            [ -n "${raw}" ] || continue
+            if real="$(python_usable "${raw}")"; then
+                PYTHON_BIN="${real}"
+                if [ "${real}" != "${raw}" ]; then
+                    say "found usable CPython ${EXPECTED_PYTHON} on PATH: ${PYTHON_BIN} (resolved from ${raw})"
+                else
+                    say "found usable CPython ${EXPECTED_PYTHON} on PATH: ${PYTHON_BIN}"
+                fi
+                break 2
             fi
-        fi
+            say "skipping ${raw}: not a usable CPython ${EXPECTED_PYTHON} (wrong version, dangling, or stdlib does not import)"
+        done < <(type -a -P "${cand}" 2>/dev/null || true)
     done
 fi
 
@@ -161,10 +205,17 @@ if [ -z "${PYTHON_BIN}" ]; then
         || die "uv failed to install CPython ${EXPECTED_PYTHON}"
     PYTHON_BIN="$(find "${ROOT}/python" -path "*/bin/python" -name python 2>/dev/null | head -n 1)"
     [ -n "${PYTHON_BIN}" ] || die "uv installed Python ${EXPECTED_PYTHON} but no bin/python was found under ${ROOT}/python"
-    v="$(python_version_of "${PYTHON_BIN}")"
-    [ "${v}" = "${EXPECTED_PYTHON}" ] \
-        || die "uv-installed python reports ${v}, expected ${EXPECTED_PYTHON}"
+    if ! real="$(python_usable "${PYTHON_BIN}")"; then
+        die "uv-installed python at ${PYTHON_BIN} failed the version/stdlib check"
+    fi
+    PYTHON_BIN="${real}"
     say "uv installed CPython ${EXPECTED_PYTHON}: ${PYTHON_BIN}"
+fi
+
+# Test hook: stop after interpreter selection (see the header).
+if [ "${OM_STOP_AFTER_PYTHON_SELECTION:-}" = "1" ]; then
+    echo "selected python: ${PYTHON_BIN}"
+    exit 0
 fi
 
 # --- Venv -----------------------------------------------------------------

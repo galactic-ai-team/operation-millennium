@@ -7,7 +7,10 @@ Files:
   3.12.3 venv with the pinned, hash-verified dependencies from
   `lab/constraints-om-c001-r2.txt`, plus drat-trim built from its pinned
   upstream commit (compiled directly with `gcc -O2`; the upstream
-  Makefile is not used — see point 1 below). Fails loudly on any
+  Makefile is not used — see point 1 below). The interpreter is
+  resolved to its real path and its stdlib is checked (`import
+  encodings, ensurepip`) before the venv is made; a candidate that
+  fails is skipped and uv installs 3.12.3 instead. Fails loudly on any
   mismatch. Writes nothing outside the root.
 - `check_canonical_env.py` — checks an environment against the Gate E
   section 1 table and writes a JSON environment record. Strict mode
@@ -15,7 +18,12 @@ Files:
   0 and prints what is missing (that is the mode the test suite uses).
 - `../tests/test_canonical_env.py` — pins the checker's contract:
   report-only exits 0 with a well-formed record and every mismatch
-  printed; strict mode fails loudly without drat-trim.
+  printed; strict mode fails loudly without drat-trim; the record
+  carries the drat-trim compiler/flags from the provenance file
+  (and tolerates older provenance files without them). It also pins
+  interpreter selection in the setup script: a symlinked python
+  whose stdlib does not import is skipped (named as skipped) and
+  the real 3.12.3 later on PATH is selected instead.
 
 Canonical table (docs/phase4/GATE_E_CHECKLIST.md §1): CPython 3.12.3,
 numpy 2.5.5, PySAT 1.9.dev25, CaDiCaL `cd195` (1.9.5 through PySAT),

@@ -155,3 +155,99 @@ def test_canonical_env_record_tolerates_old_provenance(tmp_path):
     assert dt["cflags"] is None
     assert not any("provenance" in m for m in record["mismatches"])
     assert any("compiler" in n for n in record["notes"]), record["notes"]
+
+
+SETUP_SCRIPT = Path(__file__).resolve().parent.parent / "env" / "setup_canonical_env.sh"
+
+
+def _stub_python(path: Path) -> None:
+    """A fake `python3.12`: reports 3.12.3 but has no usable stdlib.
+
+    Models the broken symlink Lumi hit (a bare symlink left by an
+    earlier uv install): the version check passes, the stdlib check
+    (`import encodings, ensurepip`) fails.
+    """
+    path.write_text(
+        "#!/bin/sh\n"
+        "# Fake CPython 3.12.3: right version, broken stdlib.\n"
+        'case "$*" in\n'
+        '  *"import encodings"*) exit 1 ;;\n'
+        '  *"import sys"*) echo "3.12.3" ;;\n'
+        '  *) echo "Python 3.12.3" ;;\n'
+        "esac\n",
+        encoding="utf-8",
+    )
+    path.chmod(0o755)
+
+
+def _run_setup_selection(*, path_env: str, root: Path) -> subprocess.CompletedProcess:
+    """Run the setup script only as far as interpreter selection.
+
+    `OM_STOP_AFTER_PYTHON_SELECTION=1` makes the script print the
+    chosen interpreter and exit before building anything, so this
+    stays fast and offline.
+    """
+    env = dict(os.environ)
+    env["PATH"] = path_env
+    env["OM_STOP_AFTER_PYTHON_SELECTION"] = "1"
+    env.pop("OM_FORCE_PYTHON_SOURCE", None)
+    root.mkdir(parents=True, exist_ok=True)  # the script requires the root to exist
+    return subprocess.run(
+        ["bash", str(SETUP_SCRIPT), "--root", str(root)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=120,
+        env=env,
+    )
+
+
+def test_setup_skips_broken_symlink_python(tmp_path):
+    """A symlinked python with a broken stdlib is skipped, not used.
+
+    Regression test for Lumi's box (2026-11-28): ~/.local/bin/python3.12
+    was a symlink left by an earlier uv install; the script took it
+    because it reported 3.12.3, and the venv made from it had no
+    stdlib (ensurepip: "No module named 'encodings'"). The stub below
+    is a symlink to a fake interpreter that reports 3.12.3 but fails
+    the stdlib check; the script must skip it, say so, and select the
+    real python3.12 later on PATH.
+    """
+    import shutil
+
+    real = shutil.which("python3.12")
+    assert real is not None, "this test needs a real python3.12 on PATH"
+    expected = os.path.realpath(real)
+    fakebin = tmp_path / "fakebin"
+    fakebin.mkdir()
+    stub = tmp_path / "stub-python.sh"
+    _stub_python(stub)
+    (fakebin / "python3.12").symlink_to(stub)
+    proc = _run_setup_selection(
+        path_env=os.pathsep.join([str(fakebin), os.environ["PATH"]]),
+        root=tmp_path / "root",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "skipping" in proc.stdout and str(fakebin / "python3.12") in proc.stdout, (
+        "the broken candidate must be named as skipped, not passed over silently:\n"
+        + proc.stdout
+    )
+    selected = [
+        line for line in proc.stdout.splitlines()
+        if line.startswith("selected python: ")
+    ]
+    assert len(selected) == 1, proc.stdout
+    assert selected[0].removeprefix("selected python: ") == expected, proc.stdout
+    assert str(fakebin) not in selected[0]
+
+
+def test_setup_selects_real_python_without_stub(tmp_path):
+    """Control: with no broken candidate, selection picks the real 3.12.3."""
+    import shutil
+
+    real = shutil.which("python3.12")
+    assert real is not None, "this test needs a real python3.12 on PATH"
+    expected = os.path.realpath(real)
+    proc = _run_setup_selection(path_env=os.environ["PATH"], root=tmp_path / "root")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert f"selected python: {expected}" in proc.stdout, proc.stdout
