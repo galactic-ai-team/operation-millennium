@@ -61,6 +61,8 @@ Phase 5 items are listed only for context. They do not count toward Phase 4 clos
 
 **Update 2026-11-28 (dev @ `4dc1aad`):** Lumi ran the suite without drat-trim on gcc 14.2.0: `773 passed, 4 skipped, 2 xfailed` (exit 0) — matching Nova's no-trim run at the same dev. Nova ran the suite **with** drat-trim at dev @ `4dc1aad`: `777 passed, 2 xfailed, 0 skipped` (exit 0) — the same four tests, passing when drat-trim is present. The test ids and reasons below are unchanged; only the dispositions column is updated (Ace's ruling role no longer exists — see the approval rule at the top).
 
+**Update 2026-11-29 (dev @ `110ab68`):** Nova ran the suite at dev @ `110ab68` (PR #49 merged): without drat-trim `782 passed, 4 skipped, 2 xfailed` (exit 0); with drat-trim (`OM_DRAT_TRIM` set) `786 passed, 2 xfailed, 0 skipped` (exit 0) — the same four tests, passing when drat-trim is present. The test ids and reasons below are unchanged; this update is counts only, and every disposition stays PROPOSED (Nova).
+
 Test ids come from a `-v` run of the same three files. Reasons are copied verbatim from the `-rsx` summary.
 
 ### 3.1 Skipped (4)
