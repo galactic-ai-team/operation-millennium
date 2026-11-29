@@ -353,8 +353,17 @@ def schedule_sha256(specs: Sequence[wx.InstanceSpec]) -> str:
 def population_summary(specs: Sequence[wx.InstanceSpec]) -> dict:
     cells = {(s.n, s.a_hundredths) for s in specs}
     per_cell = len(specs) // len(cells) if cells else 0
+    counts: dict[tuple[int, int], int] = {}
+    for spec in specs:
+        key = (spec.n, spec.a_hundredths)
+        counts[key] = counts.get(key, 0) + 1
+    # Per-stratum breakdown, canonical (n, A) order: the preflight report
+    # (and Stage A) must show every registered cell and its count, not
+    # just the totals, so a missing or short cell is visible at a glance.
+    breakdown = [{"n": n, "a_hundredths": a, "count": counts[(n, a)]}
+                 for (n, a) in sorted(counts)]
     return {"n_instances": len(specs), "n_cells": len(cells), "per_cell": per_cell,
-            "schedule_sha256": schedule_sha256(specs)}
+            "cells": breakdown, "schedule_sha256": schedule_sha256(specs)}
 
 
 def validate_schedule(specs: Sequence[wx.InstanceSpec], split: str) -> list[str]:
@@ -858,6 +867,13 @@ def preflight(
     problems = list(report["problems"])
     test_specs = wx.build_specs("confirmatory", "test")
     problems.extend(f"test schedule: {p}" for p in validate_schedule(test_specs, "test"))
+    # Explicit count gate: validate_schedule compares the schedule against
+    # a canonical built by the same function, so a systematically short
+    # schedule would pass it silently. The count itself must be exactly
+    # the registered 840 (28 cells x 30 test indices).
+    expected_test_n = len(wx.N_VALUES) * len(wx.A_VALUES) * len(wx.split_indices("test"))
+    if len(test_specs) != expected_test_n:
+        problems.append(f"test schedule: {len(test_specs)} instances, expected exactly {expected_test_n}")
     train_specs = wx.build_specs("confirmatory", "train")
     problems.extend(f"training schedule: {p}" for p in validate_schedule(train_specs, "train"))
     stage_a = report.get("stage_a") or {}

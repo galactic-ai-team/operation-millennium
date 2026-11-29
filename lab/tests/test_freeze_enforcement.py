@@ -470,6 +470,69 @@ def test_preflight_builds_the_840_schedule_without_authorisation_or_any_solver(c
     assert json.loads(out.read_text(encoding="utf-8"))["passed"] is True
 
 
+def test_preflight_report_carries_per_cell_breakdown(case, no_execution):
+    """Gate E item 11: the report shows every registered cell, not just totals."""
+    report = freeze.preflight(case.stage_a)
+    assert report["passed"] is True, report["problems"]
+    schedule = report["test_schedule"]
+    cells = schedule["cells"]
+    assert len(cells) == 28, cells
+    assert {(c["n"], c["a_hundredths"]) for c in cells} == {
+        (n, a) for n in wx.N_VALUES for a in wx.A_VALUES
+    }
+    assert all(c["count"] == 30 for c in cells), cells
+    assert sum(c["count"] for c in cells) == schedule["n_instances"] == 840
+    assert [(c["n"], c["a_hundredths"]) for c in cells] == sorted(
+        (c["n"], c["a_hundredths"]) for c in cells
+    )
+    train_cells = report["training_schedule"]["cells"]
+    assert len(train_cells) == 28 and all(c["count"] == 70 for c in train_cells)
+    assert sum(c["count"] for c in train_cells) == 1960
+
+
+def test_preflight_fails_when_schedule_count_is_not_840(case, no_execution, monkeypatch):
+    """Gate E item 11: a short schedule must fail the preflight, not pass quietly.
+
+    The schedule is validated against a canonical built by the same
+    function, so dropping one test instance leaves validate_schedule
+    silent — only the explicit count gate can catch it.
+    """
+    real_build_specs = wx.build_specs
+
+    def short_build_specs(population, split, **kwargs):
+        specs = real_build_specs(population, split, **kwargs)
+        return specs[:-1] if split == "test" else specs
+
+    monkeypatch.setattr(wx, "build_specs", short_build_specs)
+    report = freeze.preflight(case.stage_a)
+    assert report["passed"] is False
+    assert any(
+        "839 instances, expected exactly 840" in p for p in report["problems"]
+    ), report["problems"]
+    assert report["solver_launched"] is False
+
+
+def test_preflight_touches_no_solver_or_outcome_path(case, no_execution, monkeypatch):
+    """Gate E item 11: preflight must not run a solver or read any held-out outcome.
+
+    ``no_execution`` forbids every solver and worker entry point; this
+    test additionally forbids the runner entry points and the official
+    analysis entry points that consume test records. If preflight ever
+    started calling any of them, it fails here instead of silently
+    executing or reading outcomes.
+    """
+    from om_lab import analyze_width
+
+    monkeypatch.setattr(wx, "run_instance", _forbidden)
+    monkeypatch.setattr(wx, "run_specs", _forbidden)
+    monkeypatch.setattr(analyze_width, "analyze_records", _forbidden)
+    monkeypatch.setattr(analyze_width, "analyze_rows", _forbidden)
+    report = freeze.preflight(case.stage_a)
+    assert report["passed"] is True, report["problems"]
+    assert report["solver_launched"] is False
+    assert report["test_schedule"]["n_instances"] == 840
+
+
 def _alter_coefficient(case) -> None:
     model = json.loads(case.model.read_text(encoding="utf-8"))
     model["m0_m1"]["beta"] = model["m0_m1"]["beta"] + 1e-9

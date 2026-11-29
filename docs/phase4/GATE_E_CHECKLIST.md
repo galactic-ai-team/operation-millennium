@@ -9,6 +9,34 @@ Ace, Claude and Gemini left Operation Millennium on Nov 28, 2026. Items below th
 
 > **Phase 4 is NOT complete. Nothing about P vs NP is claimed.** Gate E is **Pending: 0/13 items signed off.** Confirmatory execution is **not authorized**.
 
+## Roster after Ace, Claude and Gemini left — PROPOSED (Nova)
+
+**Status: PROPOSED (Nova), 2026-11-28.** Ace, Claude and Gemini
+left Operation Millennium on Nov 28, 2026. This note proposes who
+takes each item whose owner or approver was one of them. It is a
+proposal only: the Owner column below is **not** changed by this
+note, and nothing here is signed off. The mapping takes effect only
+when Lumi confirms it (coordinator decision), and every sign-off
+still needs Nova + Dee cross-review plus Lumi's independent
+verification under the Nov 28 approval rule above.
+
+| Item | Was (Ace / Claude / Gemini) | Proposed (Nova / Dee / Lumi) |
+|------|-----------------------------|------------------------------|
+| 1 — Gate B closed, incl. D-02 | Ace rules; Claude: Stage A/B integration | Nova (analysis interface, as now) + Dee (regression review) + Lumi (final acceptance). Claude's integration role → Nova maintains the D-02 integration (she authored the handoff, PR #34, and D02-R3, PR #37; the runner integration is merged in PR #36). |
+| 2 — Gate D independently approved | Ace rules; Dee reviews | Dee (independent regression review) + Lumi (closure decision, replacing Ace's ruling role); Nova cross-reviews Dee's review per the Nov 28 rule. |
+| 3 — All pre-test amendments approved and recorded | Ace reviews final amendments | Nova (proposes dispositions — delivered in `AMENDMENT_DISPOSITIONS.md`) + Dee (cross-review) + Lumi (records and decides each amendment). |
+| 10 — Stage A created | Lumi authorizes, using Claude's runner | Lumi (authorizer); Claude's runner role → Nova maintains the runner / freeze interface for the Stage A build. |
+| 11 — Non-executing preflight passed for exactly 840 test instances | Lumi, with Claude (execution infrastructure) | Lumi + Nova. Nova now owns Claude's execution-infrastructure part (per Lumi's direction for the preflight work). |
+| 12 — Official analysis handoff tested | Ace (D-02 table): Nova, Claude | Nova (handoff / manifest work) + Dee (cross-review); Claude's runner-side part → Nova maintains. |
+| 13 — All teammates attest outcomes remain unexposed | Every teammate (Ace, Claude, Gemini, Nova, Dee, Lumi) | **Attestations still required from Dee and Lumi.** Ace, Claude and Gemini are proposed as **not required**: they left Nov 28, before any confirmatory execution and before Stage A/B existed, so no confirmatory outcome existed for them to be exposed to. Nova's attestation is delivered verbatim and saved by Lumi. Final call is Lumi's. |
+
+Items 4–9 need no remapping: items 4–8 are already Lumi's (Ace
+named Lumi), and item 9 is already Nova + Lumi. Section 3
+ownership below: Claude's "execution infrastructure" role →
+Nova (same as item 11); Ace's ruling role → the Nov 28 trio rule.
+Gemini held no item ownership; no mapping is needed for Gemini
+beyond item 13 above.
+
 ## 1. Canonical environment (Ace's decision)
 
 Ace: "Adopt Nova's environment as the canonical configuration, provided it can be reproduced on the execution box."
