@@ -28,6 +28,7 @@ from om_lab.analyze_width import (
     generate_pilot_rows,
     integrity_gates,
     paired_stratified_bootstrap,
+    primary_disposition,
     records_to_rows,
     seed_manifest,
     verification_gates,
@@ -305,6 +306,91 @@ def test_m0_m1_hand_computed_two_cells():
     # Degree is constant in training, so M2/M3 are unidentifiable.
     assert ev["mae_m2"] is None
     assert ev["mae_m3"] is None
+
+
+def test_i32_hand_computed_m3_vs_m2_improvement():
+    # I32 (A-5): 1 - MAE3/MAE2 as a reported secondary statistic.
+    # Y = 4 + (degree - 12) + 0.5 * (width - 21) in training, so M3
+    # recovers the true slopes exactly (beta_degree 1, beta_width
+    # 0.5) while M2 only sees degree (beta_degree 9/8).
+    train = [
+        _row(30, 120, "train", 20, 10.0, 1.5, index=0),
+        _row(30, 120, "train", 22, 12.0, 4.5, index=1),
+        _row(30, 120, "train", 21, 14.0, 6.0, index=2),
+    ]
+    fit_deg = fit_degree_adjusted(train)
+    assert fit_deg["m2_beta_degree"] == pytest.approx(9 / 8)
+    assert fit_deg["m3"]["beta_degree"] == pytest.approx(1.0)
+    assert fit_deg["m3"]["beta_width"] == pytest.approx(0.5)
+    test = [
+        _row(30, 120, "test", 20, 11.0, 2.5, index=70),
+        _row(30, 120, "test", 22, 13.0, 5.5, index=71),
+        _row(30, 120, "test", 22, 12.0, 4.7, index=72),
+    ]
+    ev = evaluate(test, fit_m0_m1(train), fit_deg)
+    # M2 errors 0.375, 0.375, 0.7 -> MAE2 29/60; M3 errors 0, 0, 0.2
+    # -> MAE3 1/15; I32 = 1 - (1/15) / (29/60) = 25/29.
+    assert ev["mae_m2"] == pytest.approx(29 / 60)
+    assert ev["mae_m3"] == pytest.approx(1 / 15)
+    assert ev["improvement_m3_vs_m2"] == pytest.approx(25 / 29)
+    assert ev["improvement_m3_vs_m2_numerator_mae_m3"] == pytest.approx(ev["mae_m3"])
+    assert ev["improvement_m3_vs_m2_denominator_mae_m2"] == pytest.approx(ev["mae_m2"])
+    assert ev["improvement_m3_vs_m2_reason"] is None
+
+
+def test_i32_is_null_with_a_reason_when_mae_m2_is_zero():
+    # Y tracks degree exactly, so M2 predicts the test outcomes
+    # exactly and MAE2 is zero; the ratio is undefined, so I32 is
+    # reported as null with a reason instead of dividing.
+    train = [
+        _row(30, 120, "train", 20, 10.0, 2.0, index=0),
+        _row(30, 120, "train", 22, 12.0, 4.0, index=1),
+        _row(30, 120, "train", 21, 14.0, 6.0, index=2),
+    ]
+    test = [
+        _row(30, 120, "test", 20, 11.0, 3.0, index=70),
+        _row(30, 120, "test", 22, 13.0, 5.0, index=71),
+    ]
+    ev = evaluate(test, fit_m0_m1(train), fit_degree_adjusted(train))
+    assert ev["mae_m2"] == pytest.approx(0.0)
+    assert ev["mae_m3"] == pytest.approx(0.0)
+    assert ev["improvement_m3_vs_m2"] is None
+    assert ev["improvement_m3_vs_m2_numerator_mae_m3"] == pytest.approx(0.0)
+    assert ev["improvement_m3_vs_m2_denominator_mae_m2"] == pytest.approx(0.0)
+    assert "zero" in ev["improvement_m3_vs_m2_reason"]
+
+
+def test_primary_disposition_identical_with_i32_present_or_removed():
+    # I32 is a reported secondary statistic only: stripping its four
+    # keys from the evaluation must not change the primary
+    # disposition, whatever that disposition is.
+    train = [
+        _row(30, 120, "train", 20, 10.0, 1.5, index=0),
+        _row(30, 120, "train", 22, 12.0, 4.5, index=1),
+        _row(30, 120, "train", 21, 14.0, 6.0, index=2),
+    ]
+    test = [
+        _row(30, 120, "test", 20, 11.0, 2.5, index=70),
+        _row(30, 120, "test", 22, 13.0, 5.5, index=71),
+        _row(30, 120, "test", 22, 12.0, 4.7, index=72),
+    ]
+    fit = fit_m0_m1(train)
+    ev = evaluate(test, fit, fit_degree_adjusted(train))
+    assert ev["improvement_m3_vs_m2"] is not None
+    bootstrap = paired_stratified_bootstrap(ev["paired"], replicates=50, seed=9012026)
+    gates = {"passed": True, "failures": []}
+    verification = {"passed": True, "failures": []}
+    with_i32 = primary_disposition(ev, bootstrap, gates, verification, fit)
+    stripped = dict(ev)
+    for key in (
+        "improvement_m3_vs_m2",
+        "improvement_m3_vs_m2_numerator_mae_m3",
+        "improvement_m3_vs_m2_denominator_mae_m2",
+        "improvement_m3_vs_m2_reason",
+    ):
+        del stripped[key]
+    without_i32 = primary_disposition(stripped, bootstrap, gates, verification, fit)
+    assert without_i32 == with_i32
 
 
 def test_fit_uses_training_rows_only_no_leakage():

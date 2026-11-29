@@ -59,3 +59,36 @@ Before any **Conjecture** is promoted or any **Proved** claim is merged into `de
   - Merging into `dev` is permitted once checks and review pass.
   - **Never merge into `main` without Research Director Stephon's explicit approval.**
 - **Scope isolation:** Do not modify unrelated repositories (`wgif`, `playground-lm`, etc.) from this project.
+
+---
+
+## 6. Post-unblinding rule (A-9)
+
+**Status: PROPOSED (Nova), per Lumi's decision 2026-11-29. Dee
+cross-review pending. This rule is recorded here as the operative
+protocol text; the frozen preregistration
+(`docs/phase3/DISCOVERY_ROUND_01.md`) is unchanged.**
+
+A material implementation or protocol failure discovered **after
+unblinding** invalidates the confirmatory disposition:
+
+- Record the disposition as **INCONCLUSIVE** and publish the
+  failure. The failure is a scientific output, not something to
+  hide (see §1).
+- **Never repair and re-run on the same exposed population as a
+  confirmatory test.** Once the outcomes are known, that
+  population is no longer a confirmatory test of anything.
+- A corrected experiment run on the same exposed population must
+  be identified as a **post-unblinding reanalysis**, never as a
+  confirmatory result.
+- A new confirmatory claim requires a **new registered protocol
+  and a fresh held-out population**.
+
+This rule is procedural only: no code guard enforces it, because
+no code can know that a failure was discovered after unblinding.
+The nearest code enforcement is the A-10 cap
+(`analyze_width.analyze_records`: a confirmatory population
+offered on a legacy manifest is capped at INCONCLUSIVE), which
+already prevents a legacy-manifest analysis from passing or
+failing — but it does not cover post-unblinding failures, and it
+is not this rule.

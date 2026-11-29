@@ -629,7 +629,11 @@ def evaluate(
     """Held-out MAE for M0/M1/M2/M3 and per-cell summaries.
 
     Models are fixed inputs; this function fits nothing. M2/M3 are
-    reported as None when their slopes are unidentifiable. Overall
+    reported as None when their slopes are unidentifiable. I32
+    (1 - MAE3/MAE2) is reported as a secondary statistic with its
+    numerator (MAE3) and denominator (MAE2); it is null with a
+    reason when MAE2 is zero or a slope is unidentifiable, and it
+    never feeds the primary disposition. Overall
     MAEs are equal-cell-weighted (Section 3.10: "Retain equal cell
     weights"): the mean of the per-cell MAEs, not the mean over all
     test rows (DEE-R9-17). For the frozen confirmatory population
@@ -718,6 +722,25 @@ def evaluate(
     mae3 = _mae_cell(per_cell, "mae_m3")
     assert mae0 is not None and mae1 is not None
     improvement = 1 - mae1 / mae0 if mae0 != 0 else None
+    # I32 (A-5, adopted by Lumi 2026-11-29): the M3-vs-M2
+    # improvement, 1 - MAE3/MAE2. A reported secondary statistic
+    # only: it is never read by primary_disposition, never gates
+    # anything, and never changes a fit. Its numerator (MAE3) and
+    # denominator (MAE2) are reported alongside it. When MAE2 is
+    # zero the ratio is undefined; report null with a reason
+    # instead of dividing.
+    if mae2 is None:
+        i32 = None
+        i32_reason = "mae_m2 is not available (no identifiable M2 slope in any test cell)"
+    elif mae3 is None:
+        i32 = None
+        i32_reason = "mae_m3 is not available (no identifiable M3 slope in any test cell)"
+    elif mae2 == 0:
+        i32 = None
+        i32_reason = "mae_m2 is zero (M2 predicts the test outcomes exactly); the ratio is undefined"
+    else:
+        i32 = 1 - mae3 / mae2
+        i32_reason = None
     return {
         "n_test": len(paired),
         "mae_m0": mae0,
@@ -727,6 +750,10 @@ def evaluate(
         "improvement": improvement,
         "improvement_m2": (1 - mae2 / mae0) if mae2 is not None and mae0 else None,
         "improvement_m3": (1 - mae3 / mae0) if mae3 is not None and mae0 else None,
+        "improvement_m3_vs_m2": i32,
+        "improvement_m3_vs_m2_numerator_mae_m3": mae3,
+        "improvement_m3_vs_m2_denominator_mae_m2": mae2,
+        "improvement_m3_vs_m2_reason": i32_reason,
         "paired": paired,
         "per_cell": per_cell,
     }
@@ -1887,6 +1914,16 @@ def analyze_rows(
                 "improvement": evaluation["improvement"],
                 "improvement_m2": evaluation["improvement_m2"],
                 "improvement_m3": evaluation["improvement_m3"],
+                "improvement_m3_vs_m2": evaluation["improvement_m3_vs_m2"],
+                "improvement_m3_vs_m2_numerator_mae_m3": evaluation[
+                    "improvement_m3_vs_m2_numerator_mae_m3"
+                ],
+                "improvement_m3_vs_m2_denominator_mae_m2": evaluation[
+                    "improvement_m3_vs_m2_denominator_mae_m2"
+                ],
+                "improvement_m3_vs_m2_reason": evaluation[
+                    "improvement_m3_vs_m2_reason"
+                ],
                 "per_cell": evaluation["per_cell"],
             }
             if evaluation is not None
@@ -2660,6 +2697,8 @@ def _print_report(summary: dict) -> None:
             print(f"Degree-adjusted improvement: M2={ev['improvement_m2']:+.3f}")
         if ev["improvement_m3"] is not None:
             print(f"Degree-adjusted improvement: M3={ev['improvement_m3']:+.3f}")
+        if ev["improvement_m3_vs_m2"] is not None:
+            print(f"Degree-adjusted improvement: M3 vs M2 (I32)={ev['improvement_m3_vs_m2']:+.3f}")
     if summary["relabel_sensitivity"] is not None:
         rs = summary["relabel_sensitivity"]
         print(
