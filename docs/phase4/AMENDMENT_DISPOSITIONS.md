@@ -1,0 +1,385 @@
+# Proposed dispositions for the UNAPPROVED and Partial pre-test amendments
+
+**Status: PROPOSED (Nova)** — every line in this document is a proposal
+by Nova, 2026-11-28, and nothing in it is approved. **Base:**
+`dev` @ `3323008` (merge of PR #44). Companion document:
+`docs/phase4/PRE_TEST_AMENDMENTS.md` (draft, base `b4d2197`), which
+records the 15 amendments and their approval status: 6 Approved, 6
+Partial, 3 UNAPPROVED. This document proposes a disposition for each
+of the 3 UNAPPROVED amendments (A-5, A-8, A-9) and the 6 Partial ones
+(A-3, A-4, A-6, A-10, A-11, A-12).
+
+**Approval rule (Nov 28, 2026, per Lumi; Ace has left the project):
+gate and amendment sign-offs need Nova and Dee cross-review (Dee
+reviews Nova's work, Nova reviews Dee's) plus Lumi's independent
+verification. Sign-offs made without Ace are by Nova, Dee and Lumi.**
+Nothing is approved until Dee cross-reviews these proposals and Lumi
+decides each one. Dee is at a usage limit until Nov 29 12:00, so her
+review is still owed for every entry below.
+
+**Claim levels.** The amendment facts quoted here are [Empirical
+Observation] from repo inspection (the companion draft and git
+history at the stated base). The dispositions themselves are
+proposals, not claims: each is labelled PROPOSED (Nova). Nothing in
+this document claims anything about P vs NP, and no held-out
+instance (70–99 / the 840-instance population) was generated, run
+or read to produce it.
+
+**Disposition vocabulary.** *Adopt* — take the amendment into the
+frozen protocol as stated. *Adopt-with-change* — take it with the
+stated modification. *Reject* — do not take it; the "what changes
+if rejected" line says exactly what the frozen protocol and the code
+would look like without it. For the six Partial amendments the
+proposal is to adopt the change as already implemented, because the
+code is merged and the outstanding piece is review, not a decision
+about the rule itself; rejecting any of them now would mean
+un-implementing merged, reviewed code. Each entry therefore also
+names what remains open.
+
+## Summary
+
+| ID | Amendment | Proposed disposition | What remains |
+|----|-----------|----------------------|--------------|
+| A-5 | Secondary reporting, explicit denominators (I32) | Adopt-with-change — report I32 as a secondary statistic, not a gate | Dee review; Lumi decision; implement I32 + tests |
+| A-8 | Reproduction policy | Adopt | Dee review; Lumi decision; record the procedural rule |
+| A-9 | Post-unblinding failures invalidate the disposition | Adopt | Dee review; Lumi decision; record the procedural rule |
+| A-3 | Population identity, strict types, response recomputation | Adopt (as implemented) | Dee's independent review of PR #26 |
+| A-4 | Undefined bootstrap replicates yield INCONCLUSIVE | Adopt (as implemented) | Assigned Dee review of PR #15 |
+| A-6 | Two-stage freeze + trusted analysis handoff | Adopt (as implemented) | Dee's regression review; Lumi's final acceptance |
+| A-10 | INCONCLUSIVE cap on legacy-manifest analysis | Adopt (as implemented) | Dee cross-review of PR #41 |
+| A-11 | Offered manifest must be the frozen record's own | Adopt (as implemented) | Dee cross-review of PR #40 |
+| A-12 | Handoff enforces the runner's integrity verdicts | Adopt (as implemented) | Dee regression review of PR #37 |
+
+## UNAPPROVED amendments
+
+### A-5 — Secondary reporting with explicit denominators (A05)
+
+- **What was proposed.** Report I20 = 1 − MAE2/MAE0, I30 = 1 −
+  MAE3/MAE0 and I32 = 1 − MAE3/MAE2 with explicit denominators.
+  I32 measures the incremental improvement of adding width to the
+  degree-adjusted model; the primary outcome remains I10 =
+  1 − MAE1/MAE0; an M3 improvement over M0 does not establish an
+  improvement over M2. Proposed in
+  `docs/phase4/ADVERSARIAL_REVIEW_01.md` §3 B5.5 and §5 A05.
+- **Current state.** I20 and I30 already exist in substance:
+  `lab/om_lab/analyze_width.py` reports `improvement_m2` =
+  1 − MAE2/MAE0 and `improvement_m3` = 1 − MAE3/MAE0. Only I32
+  was never implemented. The pilot numbers (M2 +0.167, M3 +0.127,
+  hence I32 ≈ −0.048) appear only in the review, not in any
+  analysis output.
+- **Proposed disposition: ADOPT-WITH-CHANGE (PROPOSED, Nova).**
+  Adopt I32 as a reported secondary statistic, computed from the
+  fitted M2/M3 MAEs alongside `improvement_m2` and
+  `improvement_m3`, with the same bootstrap treatment as the other
+  improvements. I32 must not become a gate and must not feed the
+  PASS/FAIL/INCONCLUSIVE disposition: it is an interpretation aid,
+  not an outcome. The change from the proposal as written is only
+  that scope: report it, do not gate on it.
+- **Reasoning.** The preregistration §3.11 already requires
+  comparing M2 and M3 "using the same held-out MAE statistic"
+  without naming the denominators, so the only new content is I32
+  itself. I32 is the one number that stops a reader from mistaking
+  an M3-over-M0 improvement for evidence that width adds value
+  over degree: on the pilot, M3 beats M0 (+0.127) while losing to
+  M2 (I32 ≈ −0.048). That distinction is exactly what the
+  secondary analysis is for, and it costs one derived field plus
+  tests. The frozen fit is untouched — M0–M3 are already fit; I32
+  is derived from their MAEs.
+- **What changes if rejected.** Nothing in the code: I32 simply
+  never appears, and the protocol keeps §3.11 as written. The
+  cost is interpretive only — the M3-vs-M2 comparison stays
+  implicit, and a reader of the secondary results could conclude
+  width helps once degree is accounted for when the numbers say
+  the opposite. No disposition, gate or fit changes either way.
+- **What remains.** Dee cross-review; Lumi decision; if adopted,
+  implement I32 in `analyze_width.py` with tests before the freeze
+  (the implementing PR is not part of this mbox).
+
+### A-8 — Reproduction policy (A08)
+
+- **What was proposed.** Independent reruns of exactly the same
+  frozen test population are allowed solely to verify
+  reproducibility; they are not additional independent samples;
+  the first complete result must not be replaced with a more
+  favorable rerun; both results are retained and discrepancies
+  documented. Proposed in
+  `docs/phase4/ADVERSARIAL_REVIEW_01.md` §5 A08.
+- **Current state.** Partially implemented: Stage A requires the
+  independent-reproduction hash to equal the training-record hash
+  (PR #28, runner report §10.1). The "retain both results /
+  do-not-replace" rule is procedural; no code implementing it was
+  found in the repo.
+- **Proposed disposition: ADOPT (PROPOSED, Nova).**
+- **Reasoning.** This closes a real loophole that no other
+  amendment covers. Without it, the team could rerun the test
+  population until a favorable outcome appears and report only
+  that run — which would void the preregistration entirely, since
+  the test population is a single fixed sample of 840 instances,
+  not a renewable one. The rule costs nothing to state and its
+  enforcement is procedural (retain both results, document
+  discrepancies); it needs no code. It is consistent with A-7
+  (only Lumi authorizes execution) and A-13 (the reproduction
+  must be exactly the same 840 instances).
+- **What changes if rejected.** No rule change: the preregistration
+  stays silent on reruns. The Stage A training-reproduction hash
+  requirement stays (that is A-6/PR #28 machinery, not A-8), so
+  training reproduction is still pinned — but there would be no
+  agreed rule binding the team to retain and document test reruns,
+  and a rerun that disagrees with the first complete result would
+  have no prescribed handling. The risk is selective reporting of
+  the more favorable rerun.
+- **What remains.** Dee cross-review; Lumi decision; if adopted,
+  record the rule in the runner report (procedural, no code).
+
+### A-9 — Post-unblinding failures invalidate the disposition (A09)
+
+- **What was proposed.** A material implementation or protocol
+  failure discovered after unblinding invalidates the confirmatory
+  disposition — record INCONCLUSIVE and publish the failure; a
+  corrected experiment using the same exposed population must be
+  identified as a post-unblinding reanalysis; a new confirmatory
+  claim requires a new registered protocol and a fresh held-out
+  population. Proposed in
+  `docs/phase4/ADVERSARIAL_REVIEW_01.md` §5 A09.
+- **Current state.** No implementation was found in code or docs.
+  The A-10 INCONCLUSIVE cap is adjacent but is not this rule: it
+  caps legacy-manifest analyses and does not cover
+  post-unblinding failures.
+- **Proposed disposition: ADOPT (PROPOSED, Nova).**
+- **Reasoning.** This is the honest-failure rule, and it is the
+  only amendment that says what happens when something is found
+  wrong after the outcomes are known. Without it, a team that
+  discovers a material bug after unblinding has no agreed
+  procedure: the temptation is to fix it quietly and rerun on the
+  same exposed population, which is no longer a confirmatory test
+  of anything. The rule's cost falls exactly where it should — on
+  the team that has to throw away a disposition and start over
+  with a fresh population — and its INCONCLUSIVE recording uses
+  machinery that already exists. It is the counterpart of A-8: A-8
+  governs reruns that agree or disagree, A-9 governs failures
+  found after the blind is broken.
+- **What changes if rejected.** No rule change: the preregistration
+  stays silent on post-unblinding failures. Any fix-and-rerun
+  after unblinding would be ad hoc, with no agreed label for the
+  reanalysis and no rule requiring a fresh population for a new
+  confirmatory claim. The A-10 cap would not fill the gap — it
+  only caps analyses offered on a legacy manifest.
+- **What remains.** Dee cross-review; Lumi decision; if adopted,
+  record the rule in the runner report (procedural, no code).
+
+## Partial amendments
+
+### A-3 — Population identity, strict types, response recomputation (A03)
+
+- **What changed.** The confirmatory analyzer validates every raw
+  record against the expected manifest (experiment id, population,
+  split, cell, index, exact seed, instance id, formula hash,
+  budget, schema version), requires the exact expected record set,
+  rejects duplicates, unexpected entries and mixed populations;
+  statuses are exactly SAT/UNSAT/UNKNOWN/ERROR; malformed types
+  fail validation instead of being coerced; Y is recomputed from
+  validated integer branch counts and the frozen budget; UNKNOWN
+  must reflect genuine branch-budget exhaustion; ERROR rows are
+  excluded as missing data and force INCONCLUSIVE. Implemented in
+  PR #26 (commits `6d09996`, `11ef9ea`), PR #29 (`9f29b38`),
+  PR #25 (`54c3caa`).
+- **Current status.** Partial — Ace ruled D1 PASS and D4 PASS
+  (`ACE_GATES_BDE_RULING_2026-11-25.md` §1); Lumi merged the
+  implementing PRs; Dee's independent review of PR #26 is
+  outstanding (commit `6d09996`'s own message says "Closes
+  (pending Dee's independent review)").
+- **Proposed disposition: ADOPT, as implemented (PROPOSED, Nova).**
+- **Reasoning.** This is a strictness upgrade that prevents silent
+  coercion (`bool("false")` is True in Python) and population
+  mislabelling — the exact failure modes Ace's Gate D review
+  closed with D1/D4 PASS. The code is merged and the training
+  reproduction and audit evidence (1,960/1,960 records,
+  863/863 certificates) were produced and validated under these
+  strict rules.
+- **What changes if rejected.** The analyzer would revert to
+  trusting a caller-supplied population label and coercing record
+  fields — reopening the failure modes D1/D4 PASS closed. The
+  D1/D4 rulings would have to be revisited, and the training
+  reproduction and audit evidence would need re-examination under
+  the looser rules. In practice this is not a live option: the
+  validation is load-bearing for the evidence already delivered.
+- **What remains.** Dee's independent review of PR #26; Lumi's
+  confirmation that the review closes the Partial status.
+
+### A-4 — Undefined bootstrap replicates yield INCONCLUSIVE (A04)
+
+- **What changed.** Any undefined bootstrap replicate caused by
+  zero resampled baseline MAE triggers INCONCLUSIVE, and the
+  reason text distinguishes "bootstrap unavailable" from
+  "interval includes zero"; the effort-only diagnostic cannot
+  report PASS when its numerical prerequisites are undefined.
+  Implemented in PR #15 (DEE-R9-02 fix, commit `549921c`).
+- **Current status.** Partial — Lumi merge only; the assigned Dee
+  review (`docs/phase4/reviews/REVIEW_PR10_NOVA.md` §5: "Dee
+  remains the reviewer of these fixes") was not found in-repo.
+- **Proposed disposition: ADOPT, as implemented (PROPOSED, Nova).**
+- **Reasoning.** The preregistration §3.10 already listed
+  "Bootstrap improvement cannot be computed reliably" as an
+  INCONCLUSIVE trigger; the amendment only made the code able to
+  produce it and fixed a reason text that mislabelled the outcome.
+  Rejecting it would remove a code path that implements a
+  registered trigger — the code would again say "interval includes
+  zero" when the bootstrap was simply unavailable.
+- **What changes if rejected.** The undefined-bootstrap code path
+  is removed and the reason text reverts. The registered
+  INCONCLUSIVE trigger stays in the preregistration but with no
+  code path that can produce it, and a future undefined bootstrap
+  would be misreported as an interval including zero.
+- **What remains.** The assigned Dee review of PR #15; Lumi's
+  confirmation that the review closes the Partial status.
+
+### A-6 — Two-stage freeze + trusted analysis handoff (A06)
+
+- **What changed.** A two-stage freeze: Stage A
+  (`freeze_stage_a.json` + `fitted_model.json`) pins the exact
+  execution commit, clean frozen paths, source/function/checker/
+  backend hashes, exact Python version and complete dependency
+  inventory, execution settings, population schedules,
+  training-record hash and fitted-model hash, plus protocol and
+  amendment document hashes; Stage B (Lumi only) names the Stage
+  A bytes, carries `status: FROZEN`, `confirmatory_authorized:
+  true`, authorizer and timestamp, and confirmation the test split
+  is unexposed; the official analysis accepts only a trusted
+  handoff (`build_analysis_handoff`) derived from verified Stage A
+  + Stage B, never a hand-written manifest. Implemented in PR #28
+  (commits `47f28fb`, `9909a4a`), PR #34 (`fb48fe1`), PR #36
+  (`7bc84b8`, `9dc506b`, `87d4e4d`).
+- **Current status.** Partial — plan recorded (ACE-PLAN-01,
+  `REVIEW_PR11_ACE.md` §6) + Lumi merges; final acceptance
+  incomplete. `CLOSURE_LEDGER.md` §5 lists as still to do: Dee's
+  independent regression review of PR #34 and Claude's
+  integration, Ace's re-review, and Lumi's final acceptance. No
+  later in-repo record of any of those was found. (Ace's re-review
+  is no longer possible — Ace left Nov 28; under the Nov 28
+  approval rule that step falls to Nova + Dee + Lumi.)
+- **Proposed disposition: ADOPT, as implemented (PROPOSED, Nova).**
+- **Reasoning.** The whole Gate E authorization structure depends
+  on this design — items 10 and 12 are stated in its terms, and
+  A-10/A-11/A-12 are refinements of it. The machinery is merged
+  and exercised; the outstanding pieces are reviews and final
+  acceptance, not a decision about the rule.
+- **What changes if rejected.** The Stage A/B freeze design is
+  abandoned and the analysis falls back to accepting hand-written
+  manifests — the exact hole A-10, A-11 and A-12 were built to
+  close. Gate E items 10 and 12 would have to be restated from
+  scratch, and the training-reproduction hash binding in Stage A
+  would go with it.
+- **What remains.** Dee's regression review of PR #34/#36; Lumi's
+  final acceptance (the step Ace's re-review used to occupy).
+
+### A-10 — INCONCLUSIVE cap on legacy-manifest confirmatory analysis
+
+- **What changed.** When the official analysis (`analyze_records`)
+  runs with only a legacy manifest — any manifest that is not an
+  in-process `AnalysisHandoff` built by `build_analysis_handoff`
+  from verified Stage A / Stage B artifacts — the primary
+  disposition is capped at INCONCLUSIVE and the reason
+  (`LEGACY_MANIFEST_CAP_REASON`) is recorded in the disposition
+  reasons. The gates still run and report. No env var, flag or
+  manifest field lifts the cap. Implemented in PR #41 (commit
+  `29002e2`, merge `85d3393`), author Nova.
+- **Current status.** Partial — Lumi merge only; Dee cross-review
+  pending (recorded only in Nova's delivery note outside the repo).
+- **Proposed disposition: ADOPT, as implemented (PROPOSED, Nova).**
+- **Reasoning.** This is a safety net against the forged-manifest
+  path: before the cap, any manifest offered via
+  `--reproducibility-manifest` — including one carrying `kind:
+  "OM-C001-R2/analysis-handoff"` — could reach PASS/FAIL without
+  any verified Stage A/B behind it. The cap was demonstrated with
+  break-it tests (forged handoff fields, bypass env vars, a CLI
+  legacy run whose numbers alone would PASS).
+- **What changes if rejected.** The cap is removed from
+  `analyze_records` and a legacy-manifest analysis can again reach
+  PASS/FAIL. The documented scope limitation matters here: the cap
+  lives in `analyze_records`, not `analyze_rows`, so production
+  entrypoints must call `analyze_records` for the cap to apply.
+- **What remains.** Dee cross-review of PR #41.
+
+### A-11 — Offered manifest must be the frozen record's own (Gate E item 12)
+
+- **What changed.** `validate_reproducibility_manifest_against_stage_a`
+  refuses an offered manifest unless it is the frozen record's own
+  — the file must resolve inside the directory containing
+  `freeze_stage_a.json` (a wrong path, or a symlink inside the
+  directory pointing out, is outside the frozen record), and its
+  `source_sha256`, `environment` and `fitted_model_sha256` must
+  match Stage A. A tampered hash, or a valid manifest from a
+  different freeze, refuses. The validated manifest is a
+  cross-check only; the handoff's derived manifest remains the
+  operative gate input. Implemented in PR #40 (commit `5f1a3f7`,
+  merge `d0ea184`), author Nova.
+- **Current status.** Partial — Lumi merge only; Dee cross-review
+  pending (recorded only in Nova's delivery notes outside the
+  repo).
+- **Proposed disposition: ADOPT, as implemented (PROPOSED, Nova).**
+- **Reasoning.** Without it, any manifest offered alongside the
+  handoff would be accepted as a cross-check input, including a
+  valid manifest from a different freeze or a tampered one — the
+  cross-check would be unauthenticated. The check is narrow (path
+  containment + three hash equalities) and was delivered with an
+  end-to-end synthetic test through the official runner path.
+- **What changes if rejected.** The cross-check input is
+  unauthenticated again. The primary gate is unaffected — the
+  handoff's derived manifest remains the operative input — but the
+  cross-check loses its binding to the frozen record, so a
+  mismatched manifest would be silently accepted as a cross-check
+  instead of refused.
+- **What remains.** Dee cross-review of PR #40.
+
+### A-12 — Handoff enforces the runner's integrity verdicts (D02-R3)
+
+- **What changed.** `build_analysis_handoff` requires, in both the
+  test-run manifest and the combine manifest,
+  `integrity.passed is True` and
+  `integrity.verification_gate_ready is True`; a missing verdict,
+  or either value not exactly `True`, refuses. Implemented in
+  PR #37 (commit `0dd5b0a`, merge `4cf2506`), author Nova.
+- **Current status.** Partial — Lumi merge only; Dee regression
+  review pending per `CLOSURE_LEDGER.md` §5; no in-repo Dee review
+  was found.
+- **Proposed disposition: ADOPT, as implemented (PROPOSED, Nova).**
+- **Reasoning.** Before this change the handoff never read the
+  runner's evidence verdicts, so a run the runner had already
+  flagged as failed could still reach a disposition — reproduced
+  on a synthetic design (a falsified SAT model, both manifests
+  recording `complete: true` with `integrity.passed: false`, audit
+  failing, and the handoff still accepting). The two fields are
+  not redundant: `passed` means no failed evidence, while
+  `verification_gate_ready` additionally requires every UNSAT
+  certified, no INVALID verification and no ERROR record.
+- **What changes if rejected.** The handoff's integrity
+  requirement disappears. The audit result itself is deliberately
+  NOT bound (the audit report records no hash of the records file
+  it audited — binding it would be theater; follow-up documented
+  in the runner report), so rejecting A-12 leaves no integrity
+  gate on the handoff at all.
+- **What remains.** Dee regression review of PR #37.
+
+## What item 3 needs after this document
+
+1. **Dee cross-review** of each proposed disposition above (after
+   the Nov 29 12:00 reset), recorded in-repo.
+2. **Lumi's decision per amendment** — adopt, adopt-with-change
+   (with the change stated), or reject — recorded in-repo. A
+   rejection must be recorded with its reason, because the
+   "what changes if rejected" lines above are written against
+   the current code and protocol.
+3. **After decisions:** update `PRE_TEST_AMENDMENTS.md` (each
+   entry's status and approval link) and `GATE_E_CHECKLIST.md`
+   item 3 (Status column) to record the decisions; the checklist
+   item stays "Not done" until all nine are decided and the
+   outstanding Dee reviews are in.
+4. **If A-5 is adopted:** the I32 implementation is a separate
+   change (code + tests in `analyze_width.py`), to be delivered
+   and reviewed before the freeze; it is not part of this mbox.
+5. **Open items not decided here.** The companion draft's open
+   items 1, 4, 5 and 8 (Lumi's approval of the preregistration
+   itself; the `replies/` files not being in the repo; Nova's PR
+   #28 review living outside the repo; the post-Ace approval rule
+   not yet recorded in the repo) are separate from the nine
+   dispositions and still need a coordinator decision.
