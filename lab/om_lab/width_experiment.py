@@ -1357,6 +1357,57 @@ def _settings_summary(*, workers: int, watchdog_s: float, max_attempts: int, bud
             "certify": certify, "keep_certificates": keep_certificates}
 
 
+def _refuse_if_first_complete_test_result_exists(out_dir: str | os.PathLike, schedule_sha256: str) -> None:
+    """Refuse to overwrite the first complete confirmatory test result (A-8).
+
+    A-8: independent reruns of exactly the same frozen test population
+    are allowed solely to verify reproducibility; the first complete
+    result must not be replaced with a more favorable rerun. The run
+    manifest in the target directory is the record of the first
+    complete result, so a confirmatory test run refuses when that
+    directory already holds a complete run manifest for the same
+    frozen population (same schedule hash). A rerun for
+    reproducibility must go to a fresh directory; both results are
+    then retained and discrepancies documented.
+
+    The guard is deliberately fail-closed and manifest-based: a
+    partial manifest (``complete: false``, e.g. an interrupted run)
+    does not block a rerun, and a manifest that cannot be read or
+    parsed is refused rather than risk overwriting a complete result
+    the runner cannot see. It does not re-verify the results file —
+    the manifest is the authority, as elsewhere (the handoff trusts
+    manifests after verification). It also cannot stop a deliberate
+    operator who deletes the manifest first; that would be visible
+    in the filesystem and is a procedural matter, not a code one.
+    """
+    manifest_path = Path(out_dir) / "confirmatory_test_run_manifest.json"
+    if not manifest_path.exists():
+        return
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ConfirmatoryRunNotAuthorized(
+            f"cannot read the run manifest in {out_dir}; refusing to risk "
+            "overwriting a complete confirmatory test result (A-8)"
+        )
+    if not isinstance(manifest, dict):
+        raise ConfirmatoryRunNotAuthorized(
+            f"the run manifest in {out_dir} is not a manifest object; refusing to risk "
+            "overwriting a complete confirmatory test result (A-8)"
+        )
+    if (
+        manifest.get("population") == "confirmatory"
+        and manifest.get("split") == "test"
+        and manifest.get("complete") is True
+        and manifest.get("schedule_sha256") == schedule_sha256
+    ):
+        raise ConfirmatoryRunNotAuthorized(
+            f"a complete confirmatory test result already exists in {out_dir} "
+            f"(run manifest {manifest_path.name}); a rerun for reproducibility must go "
+            "to a fresh directory and the first complete result is not replaced (A-8)"
+        )
+
+
 def run_split(
     *,
     population: str,
@@ -1388,7 +1439,10 @@ def run_split(
     passes, and refuses any subset. A training subset must be requested as
     ``diagnostic_subset`` and is written under a ``DIAGNOSTIC_SUBSET`` name
     with ``complete: false``. Every manifest records ``run_mode``,
-    ``complete``, ``n_instances`` and ``n_population``.
+    ``complete``, ``n_instances`` and ``n_population``. A confirmatory test
+    run refuses when the target directory already holds a complete run
+    manifest for the same frozen population (A-8); a rerun for
+    reproducibility must go to a fresh directory.
     """
     subset_requested = n_values is not None or a_values is not None or indices is not None
     run_mode = "PILOT" if population == "pilot" else "OFFICIAL"
@@ -1453,6 +1507,11 @@ def run_split(
     def report(done: int, total: int) -> None:
         if progress and (done == total or done % 50 == 0):
             print(f"[{EXPERIMENT}] {population}/{split}: {done}/{total}", file=sys.stderr, flush=True)
+
+    if population == "confirmatory" and split == "test":
+        # A-8: the first complete result is never overwritten by the
+        # normal path; a rerun for reproducibility goes elsewhere.
+        _refuse_if_first_complete_test_result_exists(out_dir, freeze.schedule_sha256(specs))
 
     output = run_specs(
         specs, workers=workers, budget=budget, certify=certify, watchdog_s=watchdog_s,

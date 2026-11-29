@@ -92,3 +92,37 @@ offered on a legacy manifest is capped at INCONCLUSIVE), which
 already prevents a legacy-manifest analysis from passing or
 failing — but it does not cover post-unblinding failures, and it
 is not this rule.
+
+## 7. Reproduction policy (A-8)
+
+**Status: PROPOSED (Nova), per Lumi's decision 2026-11-29. Dee
+cross-review pending. This rule is recorded here as the operative
+protocol text; the frozen preregistration
+(`docs/phase3/DISCOVERY_ROUND_01.md`) is unchanged.**
+
+Independent reruns of exactly the same frozen test population are
+allowed solely to verify reproducibility:
+
+- A rerun is **not an additional independent sample**. The test
+  population is a single fixed sample of 840 instances, not a
+  renewable one; a second run of the same 840 does not add 840
+  more.
+- The **first complete result must not be replaced** with a more
+  favorable rerun. Both results are retained and discrepancies
+  documented.
+- A rerun that disagrees with the first complete result is a
+  discrepancy to document, not a result to select between.
+
+Enforcement is both code and procedure. The code guard is in
+`width_experiment.run_split`: a confirmatory test run refuses
+(`ConfirmatoryRunNotAuthorized`, exit 2 through the run command)
+when the target directory already holds a complete run manifest
+for the same frozen population (same schedule hash), so the normal
+path cannot silently overwrite the first complete result — a rerun
+for reproducibility must go to a fresh directory. A partial
+manifest (`complete: false`, e.g. an interrupted run) does not
+block a rerun, and the training split is not guarded: training
+reruns are the reproduction mechanism itself (A-6). What the code
+cannot do is stop a deliberate operator who deletes the manifest
+first; that would be visible in the filesystem and is a procedural
+matter — the rule above binds the team, not the filesystem.

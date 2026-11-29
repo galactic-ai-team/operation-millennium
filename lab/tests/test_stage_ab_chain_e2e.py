@@ -474,3 +474,31 @@ def test_non_inconclusive_verdict_only_through_verified_handoff(chain, tmp_path,
     assert aw.LEGACY_MANIFEST_CAP_REASON in summary2["primary_disposition"]["reasons"]
     assert summary2["analysis_handoff"] is None
     assert aw.LEGACY_MANIFEST_CAP_REASON in captured2.out
+
+
+def test_rerun_test_split_into_same_dir_refused(chain):
+    """A-8 (Nova): a second confirmatory test run into the directory
+    that already holds the first complete result is refused — the
+    first complete result is not replaced. A rerun for reproducibility
+    must go to a fresh directory."""
+    with pytest.raises(wx.ConfirmatoryRunNotAuthorized, match="already exists"):
+        wx.run_split(population="confirmatory", split="test", out_dir=chain.out,
+                     stage_a_path=chain.stage_a, stage_b_path=chain.stage_b,
+                     keep_certificates=True, **SETTINGS)
+    # Nothing was overwritten: the first complete manifest and its
+    # results file are untouched.
+    test_manifest = _read_json(chain.test_manifest)
+    assert test_manifest["complete"] is True
+    assert sha256_file(chain.test["results_path"]) == test_manifest["results_sha256"]
+
+
+def test_cli_rerun_test_split_into_same_dir_refused(chain, capsys):
+    """A-8 (Nova): the same refusal through the official run command."""
+    rc = wx.main(["run", "--population", "confirmatory", "--split", "test",
+                  "--out-dir", str(chain.out),
+                  "--stage-a", str(chain.stage_a), "--stage-b", str(chain.stage_b),
+                  "--workers", "2", "--watchdog-s", "600", "--max-attempts", "3",
+                  "--keep-certificates"])
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "REFUSED" in err and "already exists" in err
