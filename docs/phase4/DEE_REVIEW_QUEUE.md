@@ -1,0 +1,363 @@
+# Dee review queue — Gate E cross-review after the Nov 29 12:00 reset
+
+**Base:** `dev` @ `05fffc0` (merge of PR #46). **Prepared by:** Nova,
+2026-11-28. **Status of this document:** facts and commands only;
+it contains no sign-off and no words written for the reviewer.
+
+**Approval rule (Nov 28, 2026, per Lumi; Ace has left the project):
+gate and amendment sign-offs need Nova and Dee cross-review (Dee
+reviews Nova's work, Nova reviews Dee's) plus Lumi's independent
+verification. Sign-offs made without Ace are by Nova, Dee and Lumi.**
+
+Dee was at a usage limit until Nov 29 12:00; per Lumi (2026-11-28)
+she is back after the reset. The entries below are the cross-review
+work still owed at `05fffc0`. Each entry gives the merge commit,
+the files touched, what must be checked, and the exact commands to
+reproduce the evidence. `<repo>` is the reviewer's checkout of
+`galactic-ai-team/operation-millennium` at `dev`; `<python>` is a
+CPython 3.12.3 interpreter with the lab dependencies installed
+(see PR #42 for the canonical environment). The canonical
+environment is CPython 3.12.3, numpy 2.5.5, PySAT 1.9.dev25,
+CaDiCaL `cd195` / 1.9.5 via PySAT, Linux x86_64.
+
+Full suite, with drat-trim (expected at `05fffc0`: **783 passed / 2
+xfailed**, verified by Nova 2026-11-28):
+
+```
+cd <repo>/lab
+PYTHONPATH=<repo>/lab OM_DRAT_TRIM=<path-to-drat-trim> <python> -m pytest tests/ -q -rs -rx --no-header -p no:cacheprovider
+```
+
+Full suite, without drat-trim (expected at `05fffc0`: **779 passed /
+4 skipped / 2 xfailed**, verified by Nova 2026-11-28):
+
+```
+cd <repo>/lab
+PYTHONPATH=<repo>/lab <python> -m pytest tests/ -q -rs -rx --no-header -p no:cacheprovider
+```
+
+## PR #39 — Phase 5 PR #38 review (bridge-tree fixtures)
+
+- **Merge commit:** `7c0a462`. **Branch commit:** `3c8be03`
+  ("Review of Dee's PR #38 bridge-tree fixtures: fix vacuous solver
+  test, per-component labels, validation hardening, iterative
+  bridges, forged-kind echo check").
+- **Files touched:** `docs/phase3/OM-C001-R2_RUNNER.md`,
+  `lab/om_lab/analyze_width.py`, `lab/om_lab/bridge_tree.py`,
+  `lab/om_lab/tseitin_bridge_fixtures.py`,
+  `lab/om_lab/tseitin_bridge_measure.py`,
+  `lab/om_lab/tseitin_multigraph.py`,
+  `lab/tests/test_bridge_tree.py`,
+  `lab/tests/test_nova_analysis_handoff.py`,
+  `lab/tests/test_tseitin_bridge_fixtures.py`,
+  `lab/tests/test_tseitin_bridge_measure.py`,
+  `lab/tests/test_tseitin_multigraph.py`.
+- **What to check:** the vacuous solver test is no longer vacuous
+  (it fails if the solver path is stubbed); bridge labels are
+  per-component, not per-graph; validation rejects malformed
+  bridge fixtures; bridge enumeration is iterative, not recursive;
+  a forged handoff `kind` is not echoed as a real handoff.
+- **Commands:**
+  ```
+  cd <repo>/lab
+  PYTHONPATH=<repo>/lab <python> -m pytest tests/test_bridge_tree.py tests/test_tseitin_bridge_fixtures.py tests/test_tseitin_bridge_measure.py tests/test_tseitin_multigraph.py tests/test_nova_analysis_handoff.py -q --no-header -p no:cacheprovider
+  ```
+
+## PR #40 — Gate E item 12: reproducibility-manifest restriction
+
+- **Merge commit:** `d0ea184`. **Branch commit:** `5f1a3f7`
+  ("Gate E item 12: reproducibility-manifest restriction +
+  official handoff exposure test").
+- **Files touched:** `docs/phase3/OM-C001-R2_RUNNER.md`,
+  `lab/om_lab/analyze_width.py`,
+  `lab/tests/test_nova_analysis_handoff.py`,
+  `lab/tests/test_nova_manifest_restriction.py`,
+  `lab/tests/test_stage_ab_chain_e2e.py`.
+- **What to check:** `validate_reproducibility_manifest_against_stage_a`
+  rejects a manifest offered against a different Stage A; the 8
+  break-it tests cover the forged/mismatched cases; the e2e test
+  exposes the official handoff path (an in-process
+  `AnalysisHandoff`, not a JSON round-trip) and a plain dict with
+  `kind == HANDOFF_KIND` is not echoed as a handoff.
+- **Commands:**
+  ```
+  cd <repo>/lab
+  PYTHONPATH=<repo>/lab <python> -m pytest tests/test_nova_manifest_restriction.py tests/test_stage_ab_chain_e2e.py tests/test_nova_analysis_handoff.py -q --no-header -p no:cacheprovider
+  ```
+
+## PR #41 — Gate E: INCONCLUSIVE cap on legacy-manifest analysis
+
+- **Merge commit:** `85d3393`. **Branch commit:** `29002e2`
+  ("Gate E: INCONCLUSIVE cap for legacy-manifest confirmatory
+  analysis").
+- **Files touched:** `docs/phase3/OM-C001-R2_RUNNER.md`,
+  `lab/om_lab/analyze_width.py`,
+  `lab/tests/test_nova_gate_d_attacks.py`,
+  `lab/tests/test_stage_ab_chain_e2e.py`.
+- **What to check:** the cap lives in `analyze_records`, not
+  `analyze_rows`; a confirmatory population with a manifest present
+  but no in-process `AnalysisHandoff` forces the primary
+  disposition to INCONCLUSIVE and records
+  `LEGACY_MANIFEST_CAP_REASON` in `width_analysis.json`,
+  `primary_result.json` and stdout; the gates still run and report;
+  no environment variable, flag or manifest field lifts the cap.
+  The break-it tests cover forged handoff fields, bypass
+  environment variables, and a CLI legacy run whose numbers alone
+  would PASS.
+- **Commands:**
+  ```
+  cd <repo>/lab
+  PYTHONPATH=<repo>/lab <python> -m pytest tests/test_nova_gate_d_attacks.py tests/test_stage_ab_chain_e2e.py -q --no-header -p no:cacheprovider
+  ```
+
+## PR #42 — Gate E item 4: canonical environment + item 1 skip/xfail dispositions
+
+- **Merge commit:** `b4d2197`. **Branch commit:** `26cb9b8`
+  ("Gate E item 4: reproducible canonical environment + item 1
+  skip/xfail dispositions").
+- **Files touched:** `docs/phase4/SKIP_XFAIL_DISPOSITIONS.md`,
+  `lab/constraints-om-c001-r2.txt`, `lab/env/README.md`,
+  `lab/env/check_canonical_env.py`, `lab/env/setup_canonical_env.sh`,
+  `lab/tests/test_canonical_env.py`.
+- **What to check:** the setup script builds a CPython 3.12.3
+  venv with hash-verified dependencies from the constraints file
+  (sha256 on all 19 pins) and drat-trim built from the pinned
+  source commit `2e3b2dc0`; the strict checker run at the end of
+  the script passes with 0 mismatches; pip installs the
+  constraints file with `-r --require-hashes` (pip 24.0 does not
+  honor `--hash` lines from a `-c` constraints file); the
+  skip/xfail dispositions record all 4 skips as environment-only
+  (drat-trim missing), all KEEP; R8-04 (moebius_ladder n≥2 guard)
+  is FIX, owner Dee, not implemented; R8-17 (permute_matched_pair
+  edge-ID bijection) is DEFER.
+- **Commands:**
+  ```
+  cd <repo>/lab
+  PYTHONPATH=<repo>/lab <python> -m pytest tests/test_canonical_env.py -q --no-header -p no:cacheprovider
+  bash lab/env/setup_canonical_env.sh --root <dir>
+  <root>/venv/bin/python lab/env/check_canonical_env.py --venv <root>/venv --drat-trim <root>/bin/drat-trim --out <record.json>
+  ```
+  The setup run downloads uv 0.13.10 into the root and installs
+  the pinned dependencies; it takes several minutes. The reference
+  environment record on Nova's box is
+  `~/workspace/om-environment-record.json` (passed true, 0
+  mismatches, drat-trim `fcc6f026…` on gcc 13.3.0); the reference
+  canonical environment root is `~/workspace/om-canonical-env2/`.
+
+## PR #43 — Gate E item 3 draft + gcc 14 drat-trim build fix
+
+- **Merge commit:** `4dc1aad`. **Branch commit:** `5b890bc`
+  ("Gate E item 3 draft + gcc 14 drat-trim build fix").
+- **Files touched:** `docs/phase4/PRE_TEST_AMENDMENTS.md`,
+  `lab/env/README.md`, `lab/env/check_canonical_env.py`,
+  `lab/env/setup_canonical_env.sh`, `lab/tests/test_canonical_env.py`.
+- **What to check:** `PRE_TEST_AMENDMENTS.md` records 15
+  amendments from repo archaeology over PRs #1–#42: 6 Approved, 6
+  Partial, 3 UNAPPROVED (A-5 I32, A-8 reproduction policy, A-9
+  post-unblinding failures), each with what changed, commit/PR,
+  approver and approval link; plus 6 clarifications, 11 excluded
+  look-alikes and 9 open items (including no in-repo record of
+  Lumi approving the preregistration itself, the cited `replies/`
+  files not being in the repo, and the stale ledger/checklist at
+  `2c45258`). The draft explicitly does **not** claim item 3 is
+  satisfied. The gcc 14 fix: the upstream drat-trim Makefile
+  hardcodes `gcc drat-trim.c -std=c99 -O2` and ignores CFLAGS, so
+  the script compiles `drat-trim.c` directly with `gcc -O2`;
+  provenance and the environment record carry compiler,
+  build command and cflags; the README carries the hash table
+  (gcc 13.3.0 `-O2` → `fcc6f026…`, gcc 14.2.0 `-O2` →
+  `b6974d09…`, Makefile `-std=c99 -O2` → `92f0aa…`, retired).
+  The design rule is that the source commit is the pin; the
+  executable hash is recorded evidence, never required to match
+  across boxes.
+- **Commands:**
+  ```
+  cd <repo>/lab
+  PYTHONPATH=<repo>/lab <python> -m pytest tests/test_canonical_env.py -q --no-header -p no:cacheprovider
+  bash lab/env/setup_canonical_env.sh --root <dir>
+  ```
+
+## PR #44 — Hermetic interpreter selection; uv install with --no-bin; ledger/checklist refresh
+
+- **Merge commit:** `3323008`. **Branch commits:** `1d7f6a6`
+  ("Symlink-robust interpreter selection + refresh closure ledger
+  and Gate E checklist to dev 4dc1aad"), `9f3d7f2` ("Hermetic
+  interpreter-selection tests; uv install with --no-bin").
+- **Files touched:** `docs/phase4/CLOSURE_LEDGER.md`,
+  `docs/phase4/GATE_E_CHECKLIST.md`, `lab/env/README.md`,
+  `lab/env/setup_canonical_env.sh`, `lab/tests/test_canonical_env.py`.
+- **What to check:** interpreter selection resolves every
+  candidate to its real path (`readlink -f`) and checks its stdlib
+  imports (`encodings`, `ensurepip`) before making the venv;
+  candidates are enumerated with `type -a -P` (bash's
+  `command -v` has no `-a` flag); the selection tests use stub
+  interpreters on a controlled PATH and never assume the host
+  python version; `uv python install` runs with `--no-bin`, so
+  the install writes nothing to `~/.local/bin` (the earlier
+  item-4 claim that the script "writes nothing outside the root"
+  was wrong — the uv bin symlink was exactly such a write);
+  `CLOSURE_LEDGER.md` and `GATE_E_CHECKLIST.md` are refreshed to
+  dev `4dc1aad` (evidence/status only, nothing signed off) and
+  record the Nov 28 approval rule verbatim.
+- **Commands:**
+  ```
+  cd <repo>/lab
+  PYTHONPATH=<repo>/lab <python> -m pytest tests/test_canonical_env.py -q --no-header -p no:cacheprovider
+  ls ~/.local/bin
+  ```
+  Run the `ls` before and after a setup run; it must be unchanged.
+
+## PR #45 — Gate E item 3: proposed dispositions; items 7 and 9 evidence
+
+- **Merge commit:** `29f502a`. **Branch commit:** `cb4e82c`
+  ("Gate E item 3: proposed dispositions for the 9
+  UNAPPROVED/Partial amendments; items 7 and 9 evidence").
+- **Files touched:** `docs/phase4/AMENDMENT_DISPOSITIONS.md`,
+  `docs/phase4/GATE_E_CHECKLIST.md`.
+- **What to check:** `AMENDMENT_DISPOSITIONS.md` proposes a
+  disposition for each of the 9 amendments (adopt A-8, adopt A-9,
+  adopt-with-change A-5, adopt-as-implemented for A-3, A-4, A-6,
+  A-10, A-11, A-12), each with reasoning and what the frozen
+  protocol or code would look like if it were rejected; every line
+  is PROPOSED (Nova) and nothing is approved. The checklist
+  updates for items 7 and 9 are status only, recording Lumi's
+  evidence: item 7 — Lumi's sha256 of
+  `confirmatory_train_results.jsonl` from Nova's e6-9 tarball is
+  `0e193993…8339` (1,960 lines), matching Nova's; item 9 — Lumi
+  refit with `freeze.fitted_model_document` from dev `3323008`
+  in the canonical venv (CPython 3.12.3), training records only:
+  the whole document equals Nova's `fitted_model.json`
+  (`m0_m1`, `degree_adjusted`, `fit_source_sha256` match),
+  `fit_fingerprint` `741caf42…44c8` on both, beta
+  0.016669187716168814. Neither item is signed off.
+- **Commands:** no test files changed in this PR. The
+  dispositions are read from the document:
+  ```
+  cd <repo>
+  grep -n "PROPOSED (Nova)" docs/phase4/AMENDMENT_DISPOSITIONS.md
+  grep -n "Status: PROPOSED" docs/phase4/AMENDMENT_DISPOSITIONS.md
+  ```
+  The items 7 and 9 evidence lives outside the repo: the training
+  records and certificates are in Nova's tarball
+  `~/workspace/operation-millennium-gate-e6-9.tar.gz` on Nova's
+  box (sha256 `0958c1bec35fe48fa42690790a1ae36c029efa9a936be66e1d501089058ff70b`),
+  and Lumi's independent recheck ran on his own box. To reproduce
+  the refit from the tarball's records:
+  ```
+  cd <repo>/lab
+  PYTHONPATH=<repo>/lab <python> -c "from om_lab import freeze, width_experiment as wx; records = wx.read_jsonl('<records>/confirmatory_train_results.jsonl'); print(freeze.fitted_model_document(records)['m0_m1']['beta'])"
+  ```
+  Expected beta: 0.016669187716168814; expected model-bytes
+  sha256: `ae5de307545f2dfa1ff9c8c3ae9de494a01021db2a6d517e927e59eba3b7f2ec`.
+
+## PR #46 — Gate E item 11: finish the non-executing preflight; roster proposal
+
+- **Merge commit:** `05fffc0`. **Branch commit:** `8c2ae4f`
+  ("Gate E item 11: finish the non-executing preflight; roster
+  proposal for departed members").
+- **Files touched:** `docs/phase4/GATE_E_CHECKLIST.md`,
+  `lab/om_lab/freeze.py`, `lab/om_lab/width_experiment.py`,
+  `lab/tests/test_freeze_enforcement.py`.
+- **What to check:** `population_summary` now carries a `cells`
+  list (one entry per registered cell: `n`, `a_hundredths`,
+  `count`, canonical order) in the preflight report and Stage A
+  summaries; `preflight` has an explicit count gate — a test
+  schedule that is not exactly the registered 840 (28 cells × 30
+  test indices) fails with a problem naming the count (the gate
+  matters because the schedule is validated against a canonical
+  built by the same function, so a systematically short schedule
+  passed silently); the CLI prints a one-line schedule summary;
+  the three new tests cover the per-cell breakdown (28 × 30 =
+  840; training 28 × 70 = 1960), the preflight failing on an
+  839-instance schedule, and a guard forbidding every
+  solver/worker entry point plus the official analysis entry
+  points `analyze_records` and `analyze_rows`; the roster note
+  in the checklist is PROPOSED (Nova) and the Owner column is
+  unchanged. The CLI preflight was run against a synthetic Stage
+  A (16-instance training subset, no test instance touched, no
+  execution Stage A created): exit 0, passed, 840 instances
+  across 28 cells, `solver_launched: False`, schedule sha256
+  `573d52a6147ebab299f0ff7031d148ff96477c931a25a5c0f109f6c5ac0f4602`;
+  the report is at `~/workspace/om-preflight-demo.json` on
+  Nova's box. No execution commit or Stage A was created.
+- **Commands:**
+  ```
+  cd <repo>/lab
+  PYTHONPATH=<repo>/lab <python> -m pytest tests/test_freeze_enforcement.py -k preflight -q --no-header -p no:cacheprovider
+  ```
+
+## Gate D regression review
+
+- **Scope:** PR #34 (merge `2c45258`, branch `fb48fe1`,
+  "Analysis handoff from verified Stage A / Stage B
+  (ACE-GATE-D-02)"), PR #36 (merge `5bcb5d4`, Claude's runner
+  side; branch commits `87d4e4d`, `9dc506b`, `7bc84b8`), PR #37
+  (merge `4cf2506`, branch `0dd5b0a`, "Handoff enforces the
+  runner's integrity verdict (D02-R3)").
+- **Files touched:** PR #34: `docs/phase3/OM-C001-R2_RUNNER.md`,
+  `lab/README.md`, `lab/om_lab/analyze_width.py`,
+  `lab/tests/test_nova_analysis_handoff.py`. PR #36:
+  `docs/phase3/OM-C001-R2_RUNNER.md`, `lab/om_lab/freeze.py`,
+  `lab/tests/test_freeze_enforcement.py`,
+  `lab/tests/test_stage_ab_chain_e2e.py`. PR #37:
+  `docs/phase3/OM-C001-R2_RUNNER.md`,
+  `lab/om_lab/analyze_width.py`,
+  `lab/tests/test_nova_analysis_handoff.py`.
+- **What to check:** `analyze_width.build_analysis_handoff`
+  (PR #34) builds the Stage A/B analysis handoff only from a
+  verified Stage A and Stage B; `_require_integrity` (PR #37,
+  D02-R3) requires `integrity.passed` and
+  `verification_gate_ready` exactly `True` in both manifests;
+  strict raw-record validation and CLI ERROR preservation from
+  the Gate B/D repairs (PR #26); population identity against the
+  canonical seed manifest (`CONFIRMATORY_SEED_PREFIX =
+  "OM-C001-R2"`, 2800 canonical instances); DRAFT manifests are
+  rejected. The audit is deliberately NOT bound to a hash of the
+  audited records file (binding it would be theater).
+- **Commands:**
+  ```
+  cd <repo>/lab
+  PYTHONPATH=<repo>/lab <python> -m pytest tests/test_nova_gate_d_attacks.py tests/test_stage_ab_chain_e2e.py tests/test_nova_analysis_handoff.py tests/test_freeze_enforcement.py -q --no-header -p no:cacheprovider
+  ```
+
+## AMENDMENT_DISPOSITIONS sign-off
+
+- **Document:** `docs/phase4/AMENDMENT_DISPOSITIONS.md`
+  (PROPOSED (Nova), base `dev` @ `3323008`, companion
+  `docs/phase4/PRE_TEST_AMENDMENTS.md`). The sign-off decision
+  for each of the 9 proposals is still open; per the Nov 28
+  approval rule it needs Dee's cross-review and Lumi's decision
+  on each one.
+- **Proposals to decide:**
+  | ID | Proposed disposition |
+  |----|----------------------|
+  | A-5 | Adopt-with-change — report I32 as a secondary statistic, not a gate |
+  | A-8 | Adopt — reproduction policy (closes the selective-rerun loophole) |
+  | A-9 | Adopt — post-unblinding failures invalidate the disposition |
+  | A-3 | Adopt (as implemented) — population identity, strict types, response recomputation |
+  | A-4 | Adopt (as implemented) — undefined bootstrap replicates yield INCONCLUSIVE |
+  | A-6 | Adopt (as implemented) — two-stage freeze + trusted analysis handoff |
+  | A-10 | Adopt (as implemented) — INCONCLUSIVE cap on legacy-manifest analysis |
+  | A-11 | Adopt (as implemented) — offered manifest must be the frozen record's own |
+  | A-12 | Adopt (as implemented) — handoff enforces the runner's integrity verdicts |
+- **What to check:** for A-5, I32 is not implemented anywhere in
+  the code — I20/I30 already exist as `improvement_m2` /
+  `improvement_m3` in `analyze_width.py`, and adopting
+  A-5-with-change means implementing I32 plus tests as a separate
+  change; for A-8 and A-9, the proposals are procedural rules to
+  record, with no code change; for the six adopt-as-implemented
+  proposals, the code is merged and the outstanding piece is
+  review — rejecting any of them now would mean un-implementing
+  merged, reviewed code, and each entry's "what changes if
+  rejected" line in the document states exactly what that would
+  mean.
+- **Commands:**
+  ```
+  cd <repo>
+  grep -rn "I32" lab/om_lab/
+  grep -n "improvement_m2\|improvement_m3" lab/om_lab/analyze_width.py
+  grep -n "PROPOSED (Nova)" docs/phase4/AMENDMENT_DISPOSITIONS.md
+  ```
+  The first command must return no output (I32 is not in the
+  code); the second returns lines 728–729 (and the use sites at
+  1888–1889).
