@@ -43,6 +43,7 @@ from om_lab.analyze_width import (
     _expected_formula_sha256,
     _reproducibility,
     analyze_records,
+    capped_log_effort,
     clause_count,
     confirmatory_seed,
     fit_fingerprint,
@@ -428,6 +429,30 @@ def test_string_false_rejected_on_the_official_path():
     records[0]["satisfiable"] = "false"
     with pytest.raises(ValueError, match="satisfiable"):
         _run_official(records)
+
+
+def test_supplied_y_is_ignored_and_recomputed_from_decisions():
+    """A-3 (response recomputation): the runner-supplied ``y`` field
+    is never read by the official path. Tamper every record's ``y``
+    to a wrong-but-in-range value (0.0) and the analysis is
+    identical: rows and summary equal the untampered run, and each
+    row's ``y`` equals ``capped_log_effort(decisions, timed_out)``
+    — the value recomputed from the validated integer branch counts
+    and the frozen budget (``make_row``, ``analyze_width.py:311``).
+    A caller that writes a flattering ``y`` cannot steer a
+    confirmatory disposition; only ``decisions`` moves the result
+    (see the neighbouring test, which alters ``decisions`` and is
+    caught by the fitted-model gate)."""
+    records = _complete_records()
+    tampered = copy.deepcopy(records)
+    for rec in tampered:
+        rec["y"] = 0.0
+    summary, rows = _run_official(records)
+    t_summary, t_rows = _run_official(tampered)
+    assert t_rows == rows
+    assert t_summary == summary
+    for rec, row in zip(records, rows):
+        assert row["y"] == capped_log_effort(rec["decisions"], rec["timed_out"])
 
 
 def test_alter_frozen_training_coefficient_rejected():
