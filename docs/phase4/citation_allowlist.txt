@@ -1,0 +1,107 @@
+# Citation allowlist for docs/phase4.
+#
+# Checked by lab/om_lab/citation_check.py. Every entry here is a hex
+# string (or test id) cited in the docs that is NOT a commit in this
+# repo (or a test in this repo), with a comment saying what it is.
+# Nothing is allowlisted by guessing: if a token's meaning is not
+# known, it does not belong here, and the checker will report it.
+# Reviewers: read this file when it changes; an entry without a
+# comment explaining it is a review smell.
+
+[hashes]
+
+# sha256 prefix of confirmatory_train_results.jsonl (0e193993...8339).
+0e193993
+# sha256 prefix of the test schedule (573d52a6...4602).
+573d52a6
+# sha256 prefix of the fit fingerprint (741caf42...44c8).
+741caf42
+# sha256 prefix of fitted_model.json (ae5de307...7f2ec).
+ae5de307
+# sha256 prefix of Lumi's drat-trim build, gcc 14.2.0.
+b6974d09
+# sha256 prefix of the drat-trim build, gcc 13.3.0.
+fcc6f026
+# sha256 prefix of matched_instances.py (REVIEW_PR24_CLAUDE.md).
+1f928178c9e21dc3
+# sha256 prefix of a permutation log (REVIEW_PR24_CLAUDE.md).
+cbc17d554c60
+# drat-trim upstream source commit (a different repo, not this repo's
+# history). The drat-trim source is pinned by commit in the docs.
+2e3b2dc0
+# Decimal fragment of the M0/M1 beta 0.016669187716168814, not a hash.
+016669187716168814
+# Solver seed ("Seed 9012026" in ADVERSARIAL_REVIEW_01.md), not a hash.
+9012026
+# Numeric tails of DOIs (10.1145/1391289, 10.1145/1391291,
+# 10.2307/2273702, 10.1145/3378667), not hashes.
+1264314
+1391289
+1391291
+2273702
+3378667
+# DOI inside a citeseerx URL (REREVIEW_PR11_LIT_ACE.md), not a hash.
+9877c5a20225299bdbbc826346dee9c44b0f03ab
+# Document id inside a citeseerx alternate-copy URL
+# (REREVIEW_PR11_LIT_ACE.md), not a hash.
+7b6d9842ff40d3288cb2c0c428f9971232ce3751
+# Git blob SHAs, not commits. These pin file contents (literature
+# map, committed reviews, fetched sources), not history.
+# REVIEW_PR11_ACE.md blob and its 8-char prefix as cited.
+4b57a6118c68035885a65f05f3d6e8725343d56b
+4b57a611
+# Original committed review blob.
+53d3b39b3b4a4ddec53884431ed72d1b27fb169d
+# Repair revision 1 literature map blob.
+f3603c6ac34834cc10a82d406456f5a2f3284fbe
+# Fetched source blob.
+50b946f56eca881f8170025bed873b86bc42cfef
+# Git blob.
+6c28e7d1a754a70d40ff5023b18793f2fadb0b96
+# Target git blob.
+ea688adc231dd1b9993f75228feee734835edc60
+
+[tests]
+
+# Reproduction test names from Nova's PR #10 review
+# (docs/phase4/reviews/REVIEW_PR10_NOVA.md). They are defined in the
+# review patch (operation-millennium-phase4-review-pr10.patch), which
+# was never merged, so they are not test functions in this repo.
+# The review doc cites them as the reproductions it ran, not as repo
+# tests; renaming them in the review would falsify the record.
+test_audit_recheck_flags_never_retained_certificate
+test_combine_partial_reports_integrity_passed
+test_corrupted_sat_model_passes_integrity_but_fails_audit
+test_dry_run_subset_schedules_silently
+test_fabricated_confirmatory_population_gets_pass
+test_fault_injection_applies_via_run_specs_for_confirmatory
+test_freeze_manifest_has_no_b4_hash_fields
+test_freeze_unchecked_fields_still_authorise
+test_integrity_report_crashes_on_none_decisions
+test_partial_confirmatory_train_run_looks_complete
+test_read_jsonl_malformed_line_raises_raw_error
+# Pre-fix names from Claude's PR #24 review
+# (docs/phase4/reviews/REVIEW_PR24_CLAUDE.md). Each is the test's
+# name as reviewed; the merged test carries a different name, and the
+# review doc records the rename where it happened.
+# Merged as test_r8_07_unbounded_edge_ids_are_capped.
+test_r8_07_unbounded_edge_ids_declare_unused_variables
+# Renamed in 1d0753d to
+# test_r8_14_dee_pair_assertions_now_catch_the_broken_encoder
+# (the review doc itself records the rename).
+test_r8_14_dee_pair_assertions_miss_a_broken_encoder_that_a3_catches
+# Pre-fix name; the test flipped to require agreement
+# (test_r8_18_former_disagreements_now_agree et al.).
+test_r8_18_concrete_disagreement_is_reproducible
+# Abbreviated family references in REVIEW_PR24_CLAUDE.md
+# ("through test_r8_01 and test_r8_20"), not single test ids.
+# The full ids are test_r8_01_* and test_r8_20_*.
+test_r8_01
+test_r8_20
+# Not test ids at all: code identifiers cited in the docs.
+# Variable in quoted code (REVIEW_PR9_DEE.md).
+test_rows
+# freeze.authorize parameter (STAGE_A_RUNBOOK.md).
+test_split_unexposed
+# JSON key in the STAGE_A_RUNBOOK.md example output.
+test_schedule

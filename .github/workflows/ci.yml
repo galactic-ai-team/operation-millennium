@@ -12,6 +12,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # Full history: the citation check verifies cited commit
+          # hashes against the repo, which a shallow clone cannot do.
+          # The repo is small (152 commits), so this costs nothing.
+          fetch-depth: 0
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -29,6 +34,12 @@ jobs:
       - name: Run Phase 2 pytest suite
         working-directory: lab
         run: pytest -v
+
+      - name: Check phase-4 doc citations
+        # Offline, ~1 s: verifies cited commit hashes, PR/merge pairs
+        # and test ids in docs/phase4 against the repo. Needs the full
+        # history fetched above.
+        run: python -m om_lab.citation_check
 
       - name: Smoke-test 3-SAT phase transition script
         working-directory: lab
