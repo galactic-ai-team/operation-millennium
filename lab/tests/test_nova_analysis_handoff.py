@@ -594,3 +594,88 @@ def test_cli_handoff_with_outside_manifest_refused(case, tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="outside the frozen Stage A record"):
         _run_cli_main(monkeypatch, argv)
     assert not (tmp_path / "out" / "width_analysis.json").exists()
+
+
+def test_cli_forged_stage_b_refused(case, tmp_path, monkeypatch):
+    """CLI wiring: a Stage B naming a different Stage A hash is a
+    forged binding — the official command refuses it before any
+    analysis output is written. (The library-level pin is
+    test_stage_b_wrong_stage_a_hash_refused; this one proves the
+    same refusal through the command. A forged handoff document
+    itself cannot be offered to the CLI: it takes no --handoff
+    argument and builds the handoff in-process, so forging its
+    inputs is the only forgery the command can see.)"""
+    inputs = _handoff_inputs(case, tmp_path)
+    case.edit_stage_b(
+        lambda doc: doc.update(stage_a_sha256=flip_hex(doc["stage_a_sha256"]))
+    )
+    argv = [
+        "analyze_width", "--records", str(inputs["combined_path"]),
+        "--population", "confirmatory",
+        "--stage-a", str(case.stage_a),
+        "--stage-b", str(case.stage_b),
+        "--test-run-manifest", str(inputs["test_manifest_path"]),
+        "--combine-manifest", str(inputs["combine_path"]),
+        "--out-dir", str(tmp_path / "out"),
+    ]
+    with pytest.raises(ValueError, match="different Stage A"):
+        _run_cli_main(monkeypatch, argv)
+    assert not (tmp_path / "out" / "width_analysis.json").exists()
+
+
+def test_cli_mismatched_stage_b_refused(case, tmp_path, monkeypatch):
+    """CLI wiring: a second, different authorisation cannot adopt the
+    output of the run the first one authorised. The test-run manifest
+    names the first Stage B's sha256, so the official command refuses
+    the second Stage B before any analysis output is written. (The
+    library-level pin is the chain test's
+    test_forged_mismatched_or_unauthorised_links_are_refused; this
+    one proves the same refusal through the command.)"""
+    inputs = _handoff_inputs(case, tmp_path)
+    other_b = tmp_path / "freeze_stage_b_other.json"
+    freeze.authorize(
+        case.stage_a, authorized_by="another coordinator (test)",
+        test_split_unexposed=True, out_path=other_b,
+    )
+    argv = [
+        "analyze_width", "--records", str(inputs["combined_path"]),
+        "--population", "confirmatory",
+        "--stage-a", str(case.stage_a),
+        "--stage-b", str(other_b),
+        "--test-run-manifest", str(inputs["test_manifest_path"]),
+        "--combine-manifest", str(inputs["combine_path"]),
+        "--out-dir", str(tmp_path / "out"),
+    ]
+    with pytest.raises(ValueError, match="authorises a different Stage B"):
+        _run_cli_main(monkeypatch, argv)
+    assert not (tmp_path / "out" / "width_analysis.json").exists()
+
+
+@pytest.mark.parametrize(
+    "update, match",
+    [
+        ({"confirmatory_authorized": False}, "confirmatory_authorized is not true"),
+        ({"confirmatory_authorized": "true"}, "confirmatory_authorized is not true"),
+        ({"status": "DRAFT"}, "status is not FROZEN"),
+    ],
+)
+def test_cli_unauthorised_stage_b_refused(case, tmp_path, monkeypatch, update, match):
+    """CLI wiring: an unauthorised Stage B (not True, string "true",
+    or DRAFT) cannot authorise a handoff through the official
+    command. (The library-level pin is
+    test_unauthorized_stage_b_refused; this one proves the same
+    refusal through the command.)"""
+    inputs = _handoff_inputs(case, tmp_path)
+    case.edit_stage_b(lambda doc: doc.update(update))
+    argv = [
+        "analyze_width", "--records", str(inputs["combined_path"]),
+        "--population", "confirmatory",
+        "--stage-a", str(case.stage_a),
+        "--stage-b", str(case.stage_b),
+        "--test-run-manifest", str(inputs["test_manifest_path"]),
+        "--combine-manifest", str(inputs["combine_path"]),
+        "--out-dir", str(tmp_path / "out"),
+    ]
+    with pytest.raises(ValueError, match=match):
+        _run_cli_main(monkeypatch, argv)
+    assert not (tmp_path / "out" / "width_analysis.json").exists()
