@@ -31,6 +31,19 @@ Lumi decided A-5 (implement now, before any freeze) and A-9
 below, as are A-9's. The dispositions themselves are unchanged
 and still PROPOSED (Nova) until Dee's cross-review.**
 
+**Update 2026-11-29 (base `dev` @ `003f36c`, merge of PR #54):
+Lumi decided A-8 (adopt as written in
+`docs/phase4/PRE_TEST_AMENDMENTS.md`). This mbox records it: the
+rule is now `docs/RULES.md` §7, and the "do-not-replace" half has
+a code guard (`width_experiment.run_split` refuses a confirmatory
+test run into a directory that already holds a complete run
+manifest for the same frozen population) with tests. A-8's
+"Current state", "What remains" and evidence line are updated
+below. The disposition itself is unchanged and still PROPOSED
+(Nova) until Dee's cross-review. With A-8 decided, all three
+UNAPPROVED amendments (A-5, A-8, A-9) now have Lumi decisions;
+the six Partial dispositions still await decision/cross-review.**
+
 **Claim levels.** The amendment facts quoted here are [Empirical
 Observation] from repo inspection (the companion draft and git
 history at the stated base). The dispositions themselves are
@@ -55,7 +68,7 @@ names what remains open.
 | ID | Amendment | Proposed disposition | What remains |
 |----|-----------|----------------------|--------------|
 | A-5 | Secondary reporting, explicit denominators (I32) | Adopt-with-change — report I32 as a secondary statistic, not a gate | Lumi decided 2026-11-29: implement now, before any freeze; implemented in this mbox; Dee cross-review pending |
-| A-8 | Reproduction policy | Adopt | Dee review; Lumi decision; record the procedural rule |
+| A-8 | Reproduction policy | Adopt | Lumi decided 2026-11-29: adopt as written; recorded in `docs/RULES.md` §7 with a run guard in this mbox; Dee cross-review pending |
 | A-9 | Post-unblinding failures invalidate the disposition | Adopt | Lumi decided 2026-11-29: record as a procedural rule; recorded in `docs/RULES.md` §6 in this mbox; Dee cross-review pending |
 | A-3 | Population identity, strict types, response recomputation | Adopt (as implemented) | Dee's independent review of PR #26 |
 | A-4 | Undefined bootstrap replicates yield INCONCLUSIVE | Adopt (as implemented) | Assigned Dee review of PR #15 |
@@ -144,11 +157,22 @@ names what remains open.
   favorable rerun; both results are retained and discrepancies
   documented. Proposed in
   `docs/phase4/ADVERSARIAL_REVIEW_01.md` §5 A08.
-- **Current state.** Partially implemented: Stage A requires the
-  independent-reproduction hash to equal the training-record hash
-  (PR #28, runner report §10.1). The "retain both results /
-  do-not-replace" rule is procedural; no code implementing it was
-  found in the repo.
+- **Current state.** The rule is now recorded in `docs/RULES.md`
+  §7 (this mbox, Lumi's decision 2026-11-29): independent reruns
+  of exactly the same frozen test population are allowed solely to
+  verify reproducibility, are not additional independent samples,
+  and the first complete result must not be replaced with a more
+  favorable rerun — both results are retained and discrepancies
+  documented. The "retain both results / do-not-replace" half now
+  has a code guard as well as the procedural rule:
+  `width_experiment.run_split` refuses a confirmatory test run
+  into a directory that already holds a complete run manifest for
+  the same frozen population (same schedule hash), so a rerun for
+  reproducibility must go to a fresh directory. A partial manifest
+  (`complete: false`) does not block a rerun, and the training
+  split is not guarded. The implemented half is unchanged: Stage A
+  requires the independent-reproduction hash to equal the
+  training-record hash (PR #28, runner report §10.1).
 - **Proposed disposition: ADOPT (PROPOSED, Nova).**
 - **Reasoning.** This closes a real loophole that no other
   amendment covers. Without it, the team could rerun the test
@@ -168,8 +192,10 @@ names what remains open.
   and a rerun that disagrees with the first complete result would
   have no prescribed handling. The risk is selective reporting of
   the more favorable rerun.
-- **What remains.** Dee cross-review; Lumi decision; if adopted,
-  record the rule in the runner report (procedural, no code).
+- **What remains.** Dee cross-review. Lumi decided 2026-11-29:
+  adopt as written; recorded in `docs/RULES.md` §7 with a run
+  guard in this mbox. Nothing further is owed on A-8 except Dee's
+  review.
 - **Evidence at `183e964` (Empirical Observation):** implemented
   half — `freeze.build_stage_a` refuses when the
   independent-reproduction hash differs
@@ -184,6 +210,26 @@ names what remains open.
   Procedural half (retain both results, do-not-replace) has no code
   path and no test by design — it is a procedure to record, not
   behavior to pin.
+- **Evidence at `003f36c` (Empirical Observation):** the
+  procedural half now has a code guard —
+  `width_experiment._refuse_if_first_complete_test_result_exists`
+  (called from `run_split` before any solver work, after the
+  dry-run return), raising `ConfirmatoryRunNotAuthorized`
+  (CLI exit 2, "REFUSED") when the target directory already holds
+  a complete `confirmatory_test_run_manifest.json` for the same
+  schedule hash; pinned by 9 tests in
+  `tests/test_nova_a8_rerun_guard.py` (no manifest, complete /
+  partial / non-bool-True `complete`, different schedule,
+  wrong population/split, unreadable and non-object manifests)
+  and 2 tests in `tests/test_stage_ab_chain_e2e.py`
+  (`test_rerun_test_split_into_same_dir_refused`,
+  `test_cli_rerun_test_split_into_same_dir_refused` — the second
+  proves the refusal through the official run command, and the
+  first proves the first complete manifest and its results file
+  are untouched). No guard on `combine`: combining the same
+  inputs is deterministic, so overwriting a combined file with
+  the same bytes is not replacing a result with a more favorable
+  one.
 
 ### A-9 — Post-unblinding failures invalidate the disposition (A09)
 
