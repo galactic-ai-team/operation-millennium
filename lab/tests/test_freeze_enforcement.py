@@ -585,6 +585,10 @@ def _build(case, out_dir, **overrides):
 BUILD_REFUSALS = [
     ("dirty-tree", lambda c: c.live.provenance["git"].update(tree_clean=False, dirty=[" M lab/om_lab/x.py"]), {},
      "not clean"),
+    ("pre-05fffc0-head", lambda c: c.live.provenance["git"].update(required_ancestor_contained=False), {},
+     "does not contain"),
+    ("ancestor-unknown", lambda c: c.live.provenance["git"].pop("required_ancestor_contained", None), {},
+     "does not contain"),
     ("no-git", lambda c: c.live.provenance["git"].update(available=False, head=None), {},
      "git provenance is unavailable"),
     ("protocol-doc-missing", lambda c: c.live.provenance["documents"]["protocol"].update(sha256=None), {},
@@ -1327,6 +1331,28 @@ def test_git_provenance_detects_dirty_untracked_and_changed_frozen_paths(tmp_pat
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+def test_git_provenance_reports_whether_head_contains_a_required_ancestor(tmp_path):
+    repo = tmp_path / "repo"
+    c1 = _make_repo(repo, {"lab/om_lab/solvers.py": "x = 1\n"})
+    paths = ["lab/om_lab"]
+    # HEAD is c1: it contains itself, but not a commit made later.
+    assert freeze.git_provenance(paths=paths, root=repo, required_ancestor=c1)["required_ancestor_contained"] is True
+    (repo / "lab" / "om_lab" / "solvers.py").write_text("x = 2\n", encoding="utf-8")
+    _git(repo, "commit", "-q", "-am", "second commit")
+    c2 = _git(repo, "rev-parse", "HEAD")
+    assert freeze.git_provenance(paths=paths, root=repo, required_ancestor=c2)["required_ancestor_contained"] is True
+    assert freeze.git_provenance(paths=paths, root=repo, required_ancestor=c1)["required_ancestor_contained"] is True
+    _git(repo, "checkout", "-q", c1)  # detached HEAD back at the first commit
+    probe = freeze.git_provenance(paths=paths, root=repo, required_ancestor=c2)
+    assert probe["head"] == c1 and probe["required_ancestor_contained"] is False
+    # Not a valid object: the check could not run (unknown, not False).
+    probe = freeze.git_provenance(paths=paths, root=repo, required_ancestor="0" * 40)
+    assert probe["required_ancestor_contained"] is None
+    # Not requested: the field stays None and nothing is asserted about it.
+    assert freeze.git_provenance(paths=paths, root=repo)["required_ancestor_contained"] is None
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 def test_attack_dirty_tree_end_to_end_with_real_git(tmp_path, monkeypatch, training_base):
     # Real git, real provenance (no FakeLive): a checkout whose frozen paths
     # are modified, or changed after the execution commit, cannot be authorised.
@@ -1337,6 +1363,12 @@ def test_attack_dirty_tree_end_to_end_with_real_git(tmp_path, monkeypatch, train
     repo = tmp_path / "repo"
     commit = _make_repo(repo, repo_files)
     monkeypatch.setattr(freeze, "repo_root", lambda: repo)
+    # The temp repo cannot contain the real 05fffc0, so the ancestor
+    # minimum is pinned to this repo's own commit. This test proves the
+    # dirty-tree end-to-end path with real git; the ancestor rule itself
+    # is proved by test_build_stage_a_refuses[pre-05fffc0-head] and by
+    # test_git_provenance_reports_whether_head_contains_a_required_ancestor.
+    monkeypatch.setattr(freeze, "MINIMUM_EXECUTION_COMMIT", commit)
     specs = subset_specs()
     monkeypatch.setattr(freeze, "expected_training_specs", lambda: list(specs))
     shutil.copytree(training_base[0] / "train", tmp_path / "train")

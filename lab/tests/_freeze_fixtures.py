@@ -60,7 +60,8 @@ def clean_provenance() -> dict:
     """The running environment, with git replaced by a clean checkout at HEAD."""
     prov = freeze.current_provenance()
     prov["git"] = {"available": True, "head": HEAD, "tree_clean": True, "dirty": [],
-                   "commit_exists": None, "changed_since_commit": None}
+                   "commit_exists": None, "changed_since_commit": None,
+                   "required_ancestor_contained": True}
     return prov
 
 
@@ -76,7 +77,11 @@ class FakeLive:
         self.provenance = provenance
         self.commits: dict[str, list[str]] = {HEAD: []}
 
-    def __call__(self, *, commit=None, amendment_docs=freeze.DEFAULT_AMENDMENT_DOCS, drat_trim=None) -> dict:
+    def __call__(self, *, commit=None, amendment_docs=freeze.DEFAULT_AMENDMENT_DOCS, drat_trim=None,
+                 required_ancestor=None) -> dict:
+        # required_ancestor is accepted and ignored: the stored git dict
+        # already carries required_ancestor_contained, which tests mutate
+        # directly to simulate a head that does (or does not) contain it.
         prov = copy.deepcopy(self.provenance)
         if commit is not None:
             prov["git"]["commit_exists"] = commit in self.commits

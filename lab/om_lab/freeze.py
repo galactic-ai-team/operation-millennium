@@ -60,6 +60,14 @@ DEFAULT_AMENDMENT_DOCS = (
     "docs/phase4/ADVERSARIAL_REVIEW_01.md",
     "docs/phase4/reviews/REVIEW_PR11_ACE.md",
 )
+#: Earliest commit Stage A may be built from: the PR #46 merge, which
+#: finished the non-executing preflight (Gate E item 11). A Stage A built
+#: from an earlier commit would record the old freeze.py /
+#: width_experiment.py source hashes and would not contain the finished
+#: preflight (see docs/phase4/DEE_REVIEW_QUEUE.md and the e14g impact
+#: check). The guard in build_stage_a refuses any head that does not
+#: contain this commit.
+MINIMUM_EXECUTION_COMMIT = "05fffc0bfc7b5cbe89ad0325e595627c8d26051b"
 #: Tracked paths that must be clean and unchanged between the execution
 #: commit and the run (B4 "no source or protocol changes may occur").
 FROZEN_REPO_PATHS = (
@@ -207,25 +215,38 @@ def frozen_repo_paths(amendment_docs: Sequence[str] = DEFAULT_AMENDMENT_DOCS) ->
     return [*FROZEN_REPO_PATHS, PROTOCOL_DOC, *amendment_docs]
 
 
-def git_provenance(*, paths: Sequence[str], commit: str | None = None, root: Path | None = None) -> dict:
+def git_provenance(*, paths: Sequence[str], commit: str | None = None, root: Path | None = None,
+                   required_ancestor: str | None = None) -> dict:
     """Commit, clean-tree and unchanged-since-commit facts for ``paths``.
 
     ``tree_clean`` means no tracked modification and no untracked,
     non-ignored file under ``paths``. ``changed_since_commit`` lists the
     paths whose committed content differs between ``commit`` and HEAD.
+    When ``required_ancestor`` is given, ``required_ancestor_contained``
+    says whether HEAD contains it (True), does not contain it (False),
+    or the check could not run (None — treated as a refusal by
+    build_stage_a, fail closed).
     """
     root = root if root is not None else repo_root()
     if root is None:
         return {"available": False, "head": None, "tree_clean": None, "dirty": [],
-                "commit_exists": None, "changed_since_commit": None}
+                "commit_exists": None, "changed_since_commit": None,
+                "required_ancestor_contained": None}
     rc, head = _git(root, "rev-parse", "HEAD")
     if rc != 0 or not _HEX40.match(head):
         return {"available": False, "head": None, "tree_clean": None, "dirty": [],
-                "commit_exists": None, "changed_since_commit": None}
+                "commit_exists": None, "changed_since_commit": None,
+                "required_ancestor_contained": None}
     rc, status = _git(root, "status", "--porcelain", "--untracked-files=all", "--", *paths)
     dirty = [line for line in status.splitlines() if line.strip()] if rc == 0 else ["<git status failed>"]
     out = {"available": True, "head": head, "tree_clean": rc == 0 and not dirty, "dirty": dirty[:50],
-           "commit_exists": None, "changed_since_commit": None}
+           "commit_exists": None, "changed_since_commit": None,
+           "required_ancestor_contained": None}
+    if required_ancestor is not None:
+        rc, _ = _git(root, "merge-base", "--is-ancestor", required_ancestor, head)
+        # merge-base --is-ancestor exits 0 (is an ancestor), 1 (is not),
+        # 128 (not a valid object). Anything other than 0/1 is unknown.
+        out["required_ancestor_contained"] = True if rc == 0 else False if rc == 1 else None
     if commit is not None:
         rc, kind = _git(root, "cat-file", "-t", commit)
         out["commit_exists"] = rc == 0 and kind == "commit"
@@ -306,10 +327,12 @@ def current_provenance(
     commit: str | None = None,
     amendment_docs: Sequence[str] = DEFAULT_AMENDMENT_DOCS,
     drat_trim: str | os.PathLike | None = None,
+    required_ancestor: str | None = None,
 ) -> dict:
     """Live snapshot of everything Stage A pins, taken from the running process."""
     return {
-        "git": git_provenance(paths=frozen_repo_paths(amendment_docs), commit=commit),
+        "git": git_provenance(paths=frozen_repo_paths(amendment_docs), commit=commit,
+                              required_ancestor=required_ancestor),
         "python": python_identity(),
         "packages": dependency_inventory(),
         "platform": platform_identity(),
@@ -605,7 +628,7 @@ def build_stage_a(
     """
     out = Path(out_dir)
     prov = provenance if provenance is not None else current_provenance(
-        amendment_docs=amendment_docs, drat_trim=drat_trim
+        amendment_docs=amendment_docs, drat_trim=drat_trim, required_ancestor=MINIMUM_EXECUTION_COMMIT
     )
     problems: list[str] = []
     git = prov["git"]
@@ -613,6 +636,11 @@ def build_stage_a(
         problems.append("git provenance is unavailable; a freeze needs the exact execution commit")
     elif git.get("tree_clean") is not True:
         problems.append(f"the frozen paths are not clean: {git.get('dirty')}")
+    elif git.get("required_ancestor_contained") is not True:
+        problems.append(
+            f"the execution commit does not contain {MINIMUM_EXECUTION_COMMIT[:7]} "
+            "(PR #46, the finished preflight); Stage A must be built from a dev that contains it"
+        )
     if any(entry["sha256"] is None for entry in [prov["documents"]["protocol"], *prov["documents"]["amendments"]]):
         problems.append("a protocol or amendment document is missing")
     problems.extend(validate_settings(settings))
