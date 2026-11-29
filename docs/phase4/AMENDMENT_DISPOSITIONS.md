@@ -44,6 +44,15 @@ below. The disposition itself is unchanged and still PROPOSED
 UNAPPROVED amendments (A-5, A-8, A-9) now have Lumi decisions;
 the six Partial dispositions still await decision/cross-review.**
 
+**Update 2026-11-29 (base `dev` @ `e91813c`, merge of PR #55):
+Lumi decided ADOPT as implemented for all six Partial amendments
+(A-3, A-4, A-6, A-10, A-11, A-12), pending Dee's cross-review.
+Their summary rows and "What remains" lines are updated below;
+for A-6, the step Ace's re-review used to occupy is now Nova +
+Dee + Lumi under the Nov 28 rule. The dispositions themselves are
+unchanged and still PROPOSED (Nova) until Dee's cross-review.
+With this, all nine amendments have Lumi decisions.**
+
 **Claim levels.** The amendment facts quoted here are [Empirical
 Observation] from repo inspection (the companion draft and git
 history at the stated base). The dispositions themselves are
@@ -70,12 +79,12 @@ names what remains open.
 | A-5 | Secondary reporting, explicit denominators (I32) | Adopt-with-change — report I32 as a secondary statistic, not a gate | Lumi decided 2026-11-29: implement now, before any freeze; implemented in this mbox; Dee cross-review pending |
 | A-8 | Reproduction policy | Adopt | Lumi decided 2026-11-29: adopt as written; recorded in `docs/RULES.md` §7 with a run guard in this mbox; Dee cross-review pending |
 | A-9 | Post-unblinding failures invalidate the disposition | Adopt | Lumi decided 2026-11-29: record as a procedural rule; recorded in `docs/RULES.md` §6 in this mbox; Dee cross-review pending |
-| A-3 | Population identity, strict types, response recomputation | Adopt (as implemented) | Dee's independent review of PR #26 |
-| A-4 | Undefined bootstrap replicates yield INCONCLUSIVE | Adopt (as implemented) | Assigned Dee review of PR #15 |
-| A-6 | Two-stage freeze + trusted analysis handoff | Adopt (as implemented) | Dee's regression review; Lumi's final acceptance |
-| A-10 | INCONCLUSIVE cap on legacy-manifest analysis | Adopt (as implemented) | Dee cross-review of PR #41 |
-| A-11 | Offered manifest must be the frozen record's own | Adopt (as implemented) | Dee cross-review of PR #40 |
-| A-12 | Handoff enforces the runner's integrity verdicts | Adopt (as implemented) | Dee regression review of PR #37 |
+| A-3 | Population identity, strict types, response recomputation | Adopt (as implemented) | Lumi decided 2026-11-29: ADOPT as implemented (pending Dee cross-review); Dee's independent review of PR #26; Lumi's confirmation that the review closes the Partial status |
+| A-4 | Undefined bootstrap replicates yield INCONCLUSIVE | Adopt (as implemented) | Lumi decided 2026-11-29: ADOPT as implemented (pending Dee cross-review); assigned Dee review of PR #15; Lumi's confirmation that the review closes the Partial status |
+| A-6 | Two-stage freeze + trusted analysis handoff | Adopt (as implemented) | Lumi decided 2026-11-29: ADOPT as implemented (pending Dee cross-review); Dee's regression review of PR #34/#36; Nova + Dee + Lumi final acceptance (Nov 28 rule, in place of Ace's re-review) |
+| A-10 | INCONCLUSIVE cap on legacy-manifest analysis | Adopt (as implemented) | Lumi decided 2026-11-29: ADOPT as implemented (pending Dee cross-review); Dee cross-review of PR #41 |
+| A-11 | Offered manifest must be the frozen record's own | Adopt (as implemented) | Lumi decided 2026-11-29: ADOPT as implemented (pending Dee cross-review); Dee cross-review of PR #40 |
+| A-12 | Handoff enforces the runner's integrity verdicts | Adopt (as implemented) | Lumi decided 2026-11-29: ADOPT as implemented (pending Dee cross-review); Dee regression review of PR #37 |
 
 ## UNAPPROVED amendments
 
@@ -322,7 +331,9 @@ names what remains open.
   the looser rules. In practice this is not a live option: the
   validation is load-bearing for the evidence already delivered.
 - **What remains.** Dee's independent review of PR #26; Lumi's
-  confirmation that the review closes the Partial status.
+  confirmation that the review closes the Partial status. Lumi
+  decided 2026-11-29: ADOPT as implemented (pending Dee
+  cross-review).
 - **Evidence at `183e964` (Empirical Observation):** code —
   `analyze_width.validate_record_types`
   (`lab/om_lab/analyze_width.py:1955`, strict types, no coercion),
@@ -365,7 +376,9 @@ names what remains open.
   code path that can produce it, and a future undefined bootstrap
   would be misreported as an interval including zero.
 - **What remains.** The assigned Dee review of PR #15; Lumi's
-  confirmation that the review closes the Partial status.
+  confirmation that the review closes the Partial status. Lumi
+  decided 2026-11-29: ADOPT as implemented (pending Dee
+  cross-review).
 - **Evidence at `183e964` (Empirical Observation):** code —
   `analyze_width.primary_disposition` reports "bootstrap
   unavailable" when the bootstrap is undefined
@@ -410,8 +423,10 @@ names what remains open.
   close. Gate E items 10 and 12 would have to be restated from
   scratch, and the training-reproduction hash binding in Stage A
   would go with it.
-- **What remains.** Dee's regression review of PR #34/#36; Lumi's
-  final acceptance (the step Ace's re-review used to occupy).
+- **What remains.** Dee's regression review of PR #34/#36; Nova +
+  Dee cross-review and Lumi's final acceptance under the Nov 28
+  rule (the step Ace's re-review used to occupy). Lumi decided
+  2026-11-29: ADOPT as implemented (pending Dee cross-review).
 - **Evidence at `183e964` (Empirical Observation):** code —
   `freeze.build_stage_a` (`lab/om_lab/freeze.py:608`),
   `freeze.authorize` (`:975`),
@@ -451,7 +466,8 @@ names what remains open.
   PASS/FAIL. The documented scope limitation matters here: the cap
   lives in `analyze_records`, not `analyze_rows`, so production
   entrypoints must call `analyze_records` for the cap to apply.
-- **What remains.** Dee cross-review of PR #41.
+- **What remains.** Dee cross-review of PR #41. Lumi decided
+  2026-11-29: ADOPT as implemented (pending Dee cross-review).
 - **Evidence at `183e964` (Empirical Observation):** code — the cap
   in `analyze_width.analyze_records`
   (`LEGACY_MANIFEST_CAP_REASON`,
@@ -492,7 +508,8 @@ names what remains open.
   cross-check loses its binding to the frozen record, so a
   mismatched manifest would be silently accepted as a cross-check
   instead of refused.
-- **What remains.** Dee cross-review of PR #40.
+- **What remains.** Dee cross-review of PR #40. Lumi decided
+  2026-11-29: ADOPT as implemented (pending Dee cross-review).
 - **Evidence at `183e964` (Empirical Observation):** code —
   `analyze_width.validate_reproducibility_manifest_against_stage_a`
   (`lab/om_lab/analyze_width.py:1581`); tests —
@@ -533,7 +550,8 @@ names what remains open.
   it audited — binding it would be theater; follow-up documented
   in the runner report), so rejecting A-12 leaves no integrity
   gate on the handoff at all.
-- **What remains.** Dee regression review of PR #37.
+- **What remains.** Dee regression review of PR #37. Lumi decided
+  2026-11-29: ADOPT as implemented (pending Dee cross-review).
 - **Evidence at `183e964` (Empirical Observation):** code —
   `analyze_width.build_analysis_handoff` via `_require_integrity`
   (`lab/om_lab/analyze_width.py:1304`; refuses unless
