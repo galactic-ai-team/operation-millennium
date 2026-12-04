@@ -152,8 +152,8 @@ def prism_graph(n: int) -> SimpleGraph:
 
 def moebius_ladder(n: int) -> SimpleGraph:
     """Möbius ladder on 2n vertices: a 2n-cycle plus opposite matching."""
-    if n < 3:
-        raise ValueError("moebius_ladder requires n >= 3")
+    if n < 2:
+        raise ValueError("moebius_ladder requires n >= 2")
     total = 2 * n
     edges: list[Edge] = []
     for i in range(total):
