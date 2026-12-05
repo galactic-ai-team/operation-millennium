@@ -292,6 +292,8 @@ This is a finite check of the constructions, not a review of the proof for all k
 
 **R8-04.** `moebius_ladder(n)` raises for n < 3. Yet §5.4 registers vertex count 4, and the §6 proof covers k ≥ 2. For k = 2, the construction yields K4 with no duplicate edges, and `hard_instances.generate_tseitin_3sat(4)` already accepts it. Relax the guard to n ≥ 2.
 
+> Status note (2026-12-04, Lumi): R8-04 was fixed in PR #61 (merge `4adce27`); see `docs/phase4/CLOSURE_LEDGER.md` §3, X1. The review text above is kept as the historical record.
+
 **R8-22.**
 - The negative-case list in STRUCTURAL_COUNTEREXAMPLES.md covers duplicate edges, self-loops, non-cubic graphs, repeated ids, malformed XOR3 and incorrect charge metadata; among the metadata fields, the tests exercise only `charge_sum_mod2`.
 - They do not cover invalid endpoints (the code does reject them), missing or extra clauses, edge-map integrity, non-integer ids, or the other metadata fields.
