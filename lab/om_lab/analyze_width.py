@@ -1206,7 +1206,10 @@ class AnalysisHandoff(dict):
     verified handoff (see :func:`_handoff_summary`). A JSON
     round-trip of a genuine handoff therefore loses the marker by
     design: after serialisation the dict is indistinguishable from a
-    forgery, and the summary treats it as one.
+    forgery, and the summary treats it as one. This is a coordination
+    marker, not a cryptographic one: deliberate in-process code can
+    set it. The threat it addresses is a serialized file being
+    silently trusted as in-process.
     """
 
     _nova_issued = False
@@ -1720,6 +1723,25 @@ def validate_reproducibility_manifest_against_stage_a(
     return manifest
 
 
+def _is_verified_handoff(manifest: dict | None) -> bool:
+    """True only for an in-process handoff built by :func:`build_analysis_handoff`.
+
+    All three conditions are required, and they live in this one
+    helper so the echo and the cap cannot drift apart again
+    (DEE-GD-06): ``isinstance`` alone is not enough -- a hand-wrapped
+    :class:`AnalysisHandoff` without the marker is not verified --
+    and the marker alone is not enough either, since the ``kind``
+    string is what the handoff claims to be. The marker is an
+    attribute, not a key, so no JSON document can carry it, and a
+    JSON round-trip of a genuine handoff loses it by design.
+    """
+    return (
+        isinstance(manifest, AnalysisHandoff)
+        and manifest._nova_issued
+        and manifest.get("kind") == HANDOFF_KIND
+    )
+
+
 def _handoff_summary(manifest: dict | None) -> dict | None:
     """Binding record for a verified handoff, else None (legacy manifest).
 
@@ -1727,17 +1749,14 @@ def _handoff_summary(manifest: dict | None) -> dict | None:
     whether the disposition rested on a verified Stage A / Stage B
     handoff or on a legacy single manifest.
 
-    The check is the in-process marker on :class:`AnalysisHandoff`,
-    not the ``kind`` string: a hand-written JSON manifest carrying
-    ``kind == HANDOFF_KIND`` is a plain dict, so it is not echoed as
-    verified. (D02-R3 follow-up: the kind-only check would have let
-    a forged kind echo as a verified handoff.)
+    The check is :func:`_is_verified_handoff` -- the in-process
+    marker on :class:`AnalysisHandoff`, not the ``kind`` string: a
+    hand-written JSON manifest carrying ``kind == HANDOFF_KIND`` is a
+    plain dict, so it is not echoed as verified. (D02-R3 follow-up:
+    the kind-only check would have let a forged kind echo as a
+    verified handoff.)
     """
-    if (
-        not isinstance(manifest, AnalysisHandoff)
-        or not manifest._nova_issued
-        or manifest.get("kind") != HANDOFF_KIND
-    ):
+    if not _is_verified_handoff(manifest):
         return None
     return {
         key: manifest.get(key)
@@ -2412,7 +2431,7 @@ def analyze_records(
     if (
         population == "confirmatory"
         and reproducibility_manifest is not None
-        and not isinstance(reproducibility_manifest, AnalysisHandoff)
+        and not _is_verified_handoff(reproducibility_manifest)
     ):
         summary["primary_disposition"] = {
             **summary["primary_disposition"],
