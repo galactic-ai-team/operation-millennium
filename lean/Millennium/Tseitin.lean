@@ -502,18 +502,3 @@ theorem xor3CNF_dimacs_false :
   decide
 
 end Millennium
-
-/-! ## Part G: Explicit axiom audit -/
-
-#print axioms Millennium.sum_vertexParity_eq_zero
-#print axioms Millennium.odd_charge_unsat
-#print axioms Millennium.vertexParity_eq_triple
-#print axioms Millennium.xor3Parity_bitValue
-#print axioms Millennium.xor3Parity_check_iff
-#print axioms Millennium.xor3CNF_correct
-#print axioms Millennium.xor3CNF_correct_mod2
-#print axioms Millennium.evalCNF_append
-#print axioms Millennium.eval_tseitinCNF_local
-#print axioms Millennium.tseitinCNF_odd_unsat
-#print axioms Millennium.xor3CNF_dimacs_true
-#print axioms Millennium.xor3CNF_dimacs_false

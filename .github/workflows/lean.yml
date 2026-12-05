@@ -28,7 +28,7 @@ jobs:
       - name: Fetch Mathlib cache
         run: lake exe cache get
 
-      - name: Build (prints #print axioms output)
+      - name: Build
         run: |
           set -o pipefail
           lake build 2>&1 | tee ../lean-build.log
@@ -40,6 +40,12 @@ jobs:
             echo "== lake env lean $f"
             lake env lean "$f" 2>&1 | tee -a ../lean-build.log
           done
+
+      - name: Axiom audit (AxiomsCheck.lean is not a library module; prints #print axioms output)
+        run: |
+          set -o pipefail
+          echo "== lake env lean AxiomsCheck.lean"
+          lake env lean AxiomsCheck.lean 2>&1 | tee -a ../lean-build.log
 
       - name: Reject sorry / sorryAx
         run: |
