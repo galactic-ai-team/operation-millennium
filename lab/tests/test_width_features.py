@@ -720,6 +720,37 @@ def test_generate_pilot_rows_smoke(tmp_path):
     assert len(summary["evaluation"]["per_cell"]) == 1
 
 
+def test_DEE_R9_16_pilot_numbers_are_pinned():
+    """DEE-R9-16: pin the pilot numbers recorded in
+    PRE_TEST_AMENDMENTS.md:591 (M1 -0.042, M2 +0.167, M3 +0.127,
+    bootstrap CI [-0.084, -0.002]).
+
+    The pilot path is deterministic: pilot seeds are hashes of fixed
+    strings (pilot_seed), the instance generator and DPLL are seeded,
+    and the bootstrap uses the fixed BOOTSTRAP_SEED, so two runs in
+    this environment reproduce the numbers bit-for-bit (verified
+    2026-12-05: M1 -0.041985, M2 +0.16704, M3 +0.12683, CI
+    [-0.08367, -0.00192]). Tolerance 1e-3 is chosen because the
+    ledger publishes the numbers to 3 decimals (max rounding
+    deviation 5e-4) and it leaves headroom for tiny cross-machine
+    float variation while still pinning the values to their published
+    precision. Exact float equality is deliberately not asserted.
+    """
+    rows = generate_pilot_rows()
+    assert len(rows) == 45
+    summary = analyze_rows(rows, "pilot")
+    assert summary["primary_disposition"]["disposition"] == "INCONCLUSIVE"
+    evaluation = summary["evaluation"]
+    assert evaluation is not None
+    bootstrap = summary["bootstrap"]
+    assert bootstrap is not None
+    assert evaluation["improvement"] == pytest.approx(-0.042, abs=1e-3)
+    assert evaluation["improvement_m2"] == pytest.approx(0.167, abs=1e-3)
+    assert evaluation["improvement_m3"] == pytest.approx(0.127, abs=1e-3)
+    assert bootstrap["ci_lower_2.5"] == pytest.approx(-0.084, abs=1e-3)
+    assert bootstrap["ci_upper_97.5"] == pytest.approx(-0.002, abs=1e-3)
+
+
 # ---------------------------------------------------------------------------
 # Phase 4 PR #9 repairs (Nova; Dee remains the reviewer of the fixes)
 # ---------------------------------------------------------------------------
