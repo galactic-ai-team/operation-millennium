@@ -4,7 +4,7 @@
 Claim levels
 ------------
 - Tseitin parity criterion on connected graphs: **Proved** in **both
-  directions**.  If the total charge is even, summing the vertex
+  directions**.  If the total charge is odd, summing the vertex
   equations over GF(2) gives ``0 = 1``, so the system is unsatisfiable.
   If the total charge is even, a spanning-tree construction yields a
   satisfying assignment: root the tree, set each non-tree edge
