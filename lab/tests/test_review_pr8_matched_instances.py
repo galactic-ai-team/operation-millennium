@@ -150,12 +150,12 @@ def test_r8_06_swapped_edge_map_makes_dee_reject_a_genuine_model(attack_matrix):
     assert notes["dee_validate_tseitin_assignment_on_that_model"] is False
 
 
-def test_r8_08_components_drop_invalid_edges_and_flip_the_label(attack_matrix):
+def test_r8_08_components_reject_invalid_edges_so_the_label_cannot_flip(attack_matrix):
     notes = attack_matrix["M21"].notes
-    # Still OPEN (Low): components() drops out-of-range edges, and the label
-    # functions do not validate the graph, so the label flips if called anyway.
-    assert notes["components_ignores_invalid_edges"] == ((0, 1, 2), (3, 4, 5))
-    assert notes["dee_label_if_validate_graph_is_skipped"] == "UNSAT"
+    # CLOSED (Dee's Gate B patch): components() raises on out-of-range endpoints,
+    # so the label functions can no longer flip when called without validate_graph.
+    assert notes["components_rejects_invalid_edges"] is True
+    assert notes["dee_label_if_validate_graph_is_skipped"] == "raises"
     assert notes["cnf_status"] == "SAT"
     # Repaired by PR #24 as a side effect of validate_encoding: validate_metadata
     # re-encodes, and the re-encode refuses the invalid endpoints.
@@ -197,11 +197,14 @@ def test_r8_09_metadata_dict_is_mutable_inside_frozen_instance():
         mi.validate_metadata(inst)
 
 
-def test_r8_23_solver_effort_verified_is_false_for_unsat():
+def test_r8_23_solver_effort_verified_is_false_for_unsat_when_uncertified():
+    # CLAUDE-R8-23 (Dee's Gate B patch): the default is now certify=True; the old
+    # uncertified behaviour (verified False on UNSAT) remains, labelled NOT_REQUESTED.
     pytest.importorskip("pysat")
     odd = mi.generate_matched_tseitin_pair(mi.k4()).odd
-    record = mi.solver_effort(odd)
+    record = mi.solver_effort(odd, certify=False)
     assert record["satisfiable"] is False and record["verified"] is False
+    assert record["certification_status"] == "NOT_REQUESTED"
 
 
 # CLAUDE-R8-05/06/07 and the M16 part of R8-09, repaired by PR #24 (03b626d):

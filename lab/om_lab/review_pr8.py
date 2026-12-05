@@ -740,14 +740,20 @@ def malformed_cases() -> list[AttackOutcome]:
     prism = mi.prism_graph(3)
     valid = mi.encode_tseitin(prism, (1, 0, 0, 1, 0, 0))  # connected, even total: SAT
     rungs_out = mi.SimpleGraph(6, tuple(sorted([(0, 1), (0, 2), (1, 2), (3, 4), (3, 5), (4, 5), (0, 9), (1, 9), (2, 9)])))
+    # CLAUDE-R8-08 (Dee's Gate B patch): components() now refuses out-of-range endpoints,
+    # so the stale metadata a hand-builder would have recorded (the two rung triangles'
+    # parities, computed when components() still dropped the bad edges) is written out directly.
+    stale_parities = (((0, 1, 2), sum(valid.charges[:3]) % 2), ((3, 4, 5), sum(valid.charges[3:]) % 2))
     hand_built = mi.replace_metadata(replace(valid, graph=rungs_out),
-                                     component_charge_parities=mi.component_charge_parities(rungs_out, valid.charges))
+                                     component_charge_parities=stale_parities)
     out.append(classify_instance(
         "M21", "invalid endpoints",
         "hand-built: prism3 CNF, graph with rung endpoints replaced by 9; metadata recomputed",
         lambda: hand_built,
-        {"components_ignores_invalid_edges": mi.components(rungs_out),
-         "dee_label_if_validate_graph_is_skipped": _sat_label(mi.is_parity_satisfiable(hand_built)),
+        {"components_rejects_invalid_edges": _safe(lambda: mi.components(rungs_out)) is False,
+         "dee_label_if_validate_graph_is_skipped": (
+             "raises" if not _safe(lambda: mi.is_parity_satisfiable(hand_built))
+             else _sat_label(mi.is_parity_satisfiable(hand_built))),
          "validate_metadata_alone": _safe(lambda: mi.validate_metadata(hand_built)),
          "cnf_status": _sat_label(solve_pysat(valid.n_vars, [list(c) for c in valid.clauses]).satisfiable)},
     ))
