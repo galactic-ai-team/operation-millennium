@@ -56,7 +56,6 @@ def test_r8_03_dee_constructors_match_independent_definitions():
     assert registered_4v is False  # CLAUDE-R8-04, pinned below
 
 
-@pytest.mark.xfail(strict=True, reason="CLAUDE-R8-04 OPEN: moebius_ladder(2) rejects the registered 4-vertex ladder")
 def test_r8_04_registered_4_vertex_moebius_ladder_is_generated():
     assert mi.moebius_ladder(2).edges == r8.g_moebius(2).edges
 
