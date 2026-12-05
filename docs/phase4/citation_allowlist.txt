@@ -61,7 +61,16 @@ f3603c6ac34834cc10a82d406456f5a2f3284fbe
 # Target git blob.
 ea688adc231dd1b9993f75228feee734835edc60
 
+# git blob (not a commit) of docs/phase3/WIDTH_TSEITIN_LITERATURE.md at dev f1fd9d0
+# (ea688adc231dd1b9993f75228feee734835edc60), cited by Nova in GATE_B_SUBLEDGER.md.
+ea688adc
+
 [tests]
+
+# Python variable name (test_manifest.get("complete")) quoted by Dee in
+# GATE_B_SUBLEDGER.md NOVA-R10-03, not a test id.
+test_manifest
+
 
 # Reproduction test names from Nova's PR #10 review
 # (docs/phase4/reviews/REVIEW_PR10_NOVA.md). They are defined in the
