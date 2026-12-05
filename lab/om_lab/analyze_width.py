@@ -1390,9 +1390,46 @@ def build_analysis_handoff(
     (via ``freeze.verify_stage_a``), and only then derives the
     single-manifest view the gates need. It raises ``ValueError`` on
     any failure: a forged, mismatched or unauthorized input is
-    refused, not analysed. It never writes an authorized artifact,
-    and it constructs no ``confirmatory_authorized: true`` JSON by
-    hand -- the authorization comes from Stage B, verified.
+    refused, not analysed. It never writes an authorized artifact:
+    it returns a dict and writes no file.
+
+    Derived, not hand-written: the returned dict sets ``"status":
+    "FROZEN"`` and ``"confirmatory_authorized": True`` only after
+    the verification above has passed -- Stage B verified against
+    Stage A, Stage A verified against the running code, environment
+    and training artefacts, the test-run manifest bound to this
+    authorization and schedule, and both integrity verdicts exactly
+    True. Those two fields are the RESULT of that verification, not
+    a substitute for it: writing the same two fields into a dict by
+    hand, without running this function, authorizes nothing here --
+    but nothing in this module stops a caller from doing exactly
+    that and passing the forged dict straight to
+    :func:`analyze_rows`, which accepts any dict as its
+    reproducibility manifest and will compute a disposition from it.
+    The forgery protection lives one level up, in the official path
+    :func:`analyze_records`: it only echoes an in-process
+    :class:`AnalysisHandoff` (the ``_nova_issued`` marker, which a
+    JSON round-trip loses by design) and caps any other manifest at
+    INCONCLUSIVE for the confirmatory population. Any production
+    entrypoint must call :func:`analyze_records`, never
+    :func:`analyze_rows` directly on runner output.
+
+    ``records_bound`` reports whether the combined records file was
+    bound, and it is a report, not an enforcement. It is True only
+    when a combine manifest was given and a records file was
+    supplied whose hash matched the combine manifest's
+    ``results_sha256``. It is False in the other two cases the
+    signature allows: no combine manifest and no records file, or a
+    combine manifest with no records file. In either False case the
+    handoff binds the verified Stage A / Stage B pair and the
+    test-run manifest only, and says nothing about which records
+    file was analysed -- a caller that analyses records with such an
+    unbound handoff is responsible for that binding itself. Neither
+    the gates nor :func:`analyze_records` refuse an unbound handoff
+    (``records_sha256`` and ``combine_manifest_sha256`` are None
+    alongside it when nothing was bound). The CLI never produces
+    this state: it requires all four handoff flags together, so
+    records_bound is always True there.
 
     The returned dict has the exact shape ``reproducibility_gates``
     and ``verify_frozen_fit`` read (``status``,
