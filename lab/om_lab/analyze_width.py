@@ -2529,12 +2529,22 @@ def records_to_rows(records: list[dict]) -> list[dict]:
 
 
 def read_jsonl(path: str | Path) -> list[dict]:
+    """Read JSON lines; a malformed line raises ValueError naming the file and line.
+
+    Finding NOVA-R10-08: a malformed line used to raise a raw
+    ``json.JSONDecodeError``. Mirrors ``width_experiment.read_jsonl``,
+    which cannot be reused here because ``width_experiment`` imports
+    this module.
+    """
     records: list[dict] = []
     with Path(path).open(encoding="utf-8") as f:
-        for line in f:
+        for line_no, line in enumerate(f, start=1):
             line = line.strip()
             if line:
-                records.append(json.loads(line))
+                try:
+                    records.append(json.loads(line))
+                except ValueError as exc:
+                    raise ValueError(f"{path}:{line_no}: malformed record ({exc})") from exc
     return records
 
 
