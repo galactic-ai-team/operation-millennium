@@ -166,4 +166,17 @@ Totals: 112 IDs.
 | NOVA-G28-01 | (no summary-table row found; see files) | CLOSURE_LEDGER.md, PRE_TEST_AMENDMENTS.md, test_width_experiment.py, width_experiment.py | CLOSED-FIXED | PR #29 merge 8af77f0; fix 02e9598 (overflow-safe _is_number) | Empirical Observation | TBD |
 | NOVA-G28-02 | (no summary-table row found; see files) | CLOSURE_LEDGER.md, PRE_TEST_AMENDMENTS.md, analyze_width.py, test_nova_gate_d_attacks.py | CLOSED-FIXED | PR #29 merge 8af77f0; fix 9f29b38 (width_replay is int via req_int) | Empirical Observation | TBD |
 
+
+
+
+## Lumi verification notes (2026-12-05)
+
+- Dispositions above are copied verbatim from `millennium-packets/replies/nova/phase5/gate_b_subledger/reply.txt` (Nova, 62 rows; Nova's short ids R9-/R11- mapped to DEE-R9-/ACE-R11-) and `replies/dee/phase5/gate_b_subledger/reply.txt` (Dee, 50 rows), by `verification/fill_gate_b_subledger.py`. Literal `|` inside a teammate's evidence cell was replaced with ` / `.
+- Every commit hash cited in either reply was checked with `git cat-file -t` and `git merge-base --is-ancestor <hash> origin/dev` against `dev` @ `f1fd9d0`: all are commits in `dev`. `ea688adc` (Nova, ACE-R11 notes) is a blob, not a commit, as Nova describes it.
+- Merge hashes Dee marked unknown: PR #24 merged as `b6d2b27`; PR #26 merged as `665b165` (both in `dev`).
+- Dee states her NOVA-R10-* and GEMINI-R7-* rows are not first-hand (relay / "no fix I have seen"). Nova, as the NOVA-R10 finding author, is asked to settle those rows in cross-review.
+- The Cross-review column stays TBD until Nova reviews Dee's half and Dee reviews Nova's half. Lumi has not yet re-executed any disposition's evidence.
+- Open as of this commit: Nova's half 3 OPEN (DEE-R9-16, ACE-R11-22, ACE-R11-23); Dee's half 15 OPEN + 1 DEFERRED (DEE-G26-04). Gate B stays OPEN.
+
+
 *Phase 4 is NOT complete; nothing about P vs NP is claimed.*
