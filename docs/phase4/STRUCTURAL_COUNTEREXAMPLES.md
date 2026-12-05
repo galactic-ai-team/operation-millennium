@@ -73,15 +73,35 @@ The suite actively checks rejection of:
 
 - disconnected graphs where the caller incorrectly requires connectivity;
 - even total charge with odd per-component charge;
-- duplicate edges;
+- duplicate edges (with two equal endpoints, not parallel-edge multigraph);
 - self-loops;
 - non-cubic graphs;
-- repeated edge identifiers;
-- malformed XOR3 encodings;
-- incorrect charge metadata.
+- **invalid edge endpoints** — an endpoint out of range for
+  ``n_vertices`` or negative, rejected by ``validate_graph`` at
+  encode time and by ``components`` at label time (M21,
+  ``test_components_rejects_out_of_range_endpoints``);
+- **missing or extra clauses** — a hand-edited ``TseitinInstance``
+  whose clauses disagree with ``encode_tseitin(graph, charges,
+  edge_ids)``, rejected by ``validate_encoding`` (M10, M11);
+- **swapped or duplicated edge identifiers** in a hand-built instance
+  — re-encoding from the declared map produces different clauses than
+  the stored ones, rejected by ``validate_encoding`` (M01, M08);
+- **non-int or over-cap edge identifiers** — bool, float, ``None`` or
+  id greater than ``MAX_DECLARED_VARS``, rejected by ``encode_tseitin``
+  with ``TypeError`` or ``ValueError`` (M04, M05);
+- repeated edge identifiers (already enumerated above; restated so the
+  set is complete against the current test suite);
+- malformed XOR3 encodings (repeated variables, non-positive variables,
+  ``rhs`` outside {0, 1});
+- incorrect charge metadata (``charge_sum_mod2``,
+  ``component_charge_parities``, ``n_vars``, ``n_clauses``,
+  ``n_vertices``, ``n_edges``, ``family``).
 
 Rejection is a code contract checked by pytest. It is not a new mathematical
-result.
+result. The pinned tests for each family are listed in
+``lab/tests/test_matched_instances.py`` under the classes
+``TestRepairR8_05_06``, ``TestRepairR8_07``, ``TestRepairR8_14`` and the
+``CLAUDE-R8-*`` section at the bottom of the file.
 
 ## What this suite does not claim
 

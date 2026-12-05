@@ -3,11 +3,22 @@
 
 Claim levels
 ------------
-- Tseitin parity criterion on connected graphs: **Proved** (standard GF(2)
-  incidence argument: each edge variable appears exactly twice in the sum of
-  vertex equations, so total charge must be even).
-- Per-component parity criterion on disconnected graphs: **Proved** by applying
-  the same argument separately to each connected component.
+- Tseitin parity criterion on connected graphs: **Proved** in **both
+  directions**.  If the total charge is even, summing the vertex
+  equations over GF(2) gives ``0 = 1``, so the system is unsatisfiable.
+  If the total charge is even, a spanning-tree construction yields a
+  satisfying assignment: root the tree, set each non-tree edge
+  arbitrarily, then set each tree edge to satisfy the equation at its
+  deeper endpoint (each non-root vertex has exactly one parent tree
+  edge; solving for it from the vertex equation leaves the root
+  equation, which follows from even total charge).  This is the same
+  construction as ``tseitin_multigraph.py`` (PR #39).  The two
+  directions together are why parity is a *characterisation* of
+  satisfiability on connected graphs, not just a necessary condition.
+- Per-component parity criterion on disconnected graphs: **Proved** by
+  applying the two directions separately to each connected component;
+  a component with odd charge is unsatisfiable, and a component with
+  even charge has the spanning-tree witness above.
 - All-zero witness for an all-zero-charge connected instance: **Proved** by
   construction.
 - Balanced positive/negative occurrence counts in the cubic XOR3 encoding:
@@ -188,19 +199,58 @@ def connected_cubic_registry() -> dict[str, SimpleGraph]:
 # Validation and structural checks
 # ---------------------------------------------------------------------------
 
+def _build_incidence_list(graph: SimpleGraph) -> tuple[tuple[int, ...], ...]:
+    """Build the incidence list *without* validating graph structure.
+
+    Used by :func:`encode_tseitin` when ``validate=False``: the caller
+    has asserted the graph is well formed, so the redundant checks in
+    :func:`validate_incidence_multiplicities` are wasted work.  This
+    function does **not** check endpoint range, self-loops, duplicates
+    or cubicness; it raises ``IndexError`` on an out-of-range endpoint
+    (a natural "garbage in, garbage out" failure for the skip-validation
+    path) and behaves as expected on self-loops (which the downstream
+    per-vertex "Tseitin 3-CNF requires degree 3" check will catch).
+
+    Callers who want validation should use
+    :func:`validate_incidence_multiplicities` directly, or leave
+    ``encode_tseitin``'s ``validate`` flag at its default ``True``.
+    """
+    n = graph.n_vertices
+    incidence: list[list[int]] = [[] for _ in range(n)]
+    for idx, (u, v) in enumerate(graph.edges):
+        incidence[u].append(idx)
+        incidence[v].append(idx)
+    return tuple(tuple(inc) for inc in incidence)
+
+
 def components(graph: SimpleGraph) -> tuple[tuple[int, ...], ...]:
     """Connected components as sorted vertex tuples.
 
-    Silently drops out-of-range edges.  R8-08 remains OPEN: callers who
-    skip ``validate_graph`` can construct a graph whose labels flip.
-    This is the label-functions part of R8-08 and is out of scope here.
+    Raises ``ValueError`` if any edge endpoint is out of range for
+    ``n_vertices``.  Prior to CLAUDE-R8-08 this function silently
+    dropped out-of-range edges, which meant that the label functions
+    ``is_connected``, ``component_charge_parities``,
+    ``parity_obstruction`` and ``is_parity_satisfiable`` could flip
+    their answer on a hand-built graph whose endpoints had been
+    re-pointed (see M21 in ``REVIEW_PR8_CLAUDE.md``).  The refusal is
+    a code contract, checked by pytest; it is not a new mathematical
+    theorem.
     """
     n = graph.n_vertices
+    if n < 0:
+        raise ValueError("n_vertices must be non-negative")
     adj: list[list[int]] = [[] for _ in range(n)]
-    for u, v in graph.edges:
-        if 0 <= u < n and 0 <= v < n:
-            adj[u].append(v)
-            adj[v].append(u)
+    for idx, (u, v) in enumerate(graph.edges):
+        if not (0 <= u < n):
+            raise ValueError(
+                f"edge {idx}: endpoint {u} out of range for n={n}"
+            )
+        if not (0 <= v < n):
+            raise ValueError(
+                f"edge {idx}: endpoint {v} out of range for n={n}"
+            )
+        adj[u].append(v)
+        adj[v].append(u)
 
     seen: set[int] = set()
     comps: list[tuple[int, ...]] = []
@@ -472,6 +522,19 @@ def encode_tseitin(
     The graph need not be connected.  Parity satisfiability is checked
     per component by ``parity_obstruction``.
 
+    **Validation-flag contract (CLAUDE-R8-10).**  When ``validate`` is
+    ``True`` (the default), the graph is validated via
+    ``validate_graph`` (incidence structure, self-loops, duplicate
+    edges, cubicness) and incidence is revalidated via
+    ``validate_incidence_multiplicities``.  When ``validate`` is
+    ``False``, **both** are skipped: the caller is responsible for
+    passing a well-formed graph, and a downstream error (e.g. the
+    "Tseitin 3-CNF requires degree 3" check, or an ``IndexError`` on an
+    out-of-range endpoint) is the price of setting the flag.  This is
+    the honest semantics the flag has had since PR #24, replacing the
+    earlier version in which ``validate=False`` silently still ran
+    ``validate_incidence_multiplicities``.
+
     Edge-identifier contract (CLAUDE-R8-07): ids must be ``int`` (not
     ``bool``), strictly positive, distinct, and not greater than
     ``MAX_DECLARED_VARS``.  Sparse ids are allowed.
@@ -486,6 +549,11 @@ def encode_tseitin(
     """
     if validate:
         validate_graph(graph, require_connected=False, require_cubic=True)
+        incidence = validate_incidence_multiplicities(
+            graph, require_cubic=True
+        )
+    else:
+        incidence = _build_incidence_list(graph)
 
     n = graph.n_vertices
     m = len(graph.edges)
@@ -523,7 +591,6 @@ def encode_tseitin(
             f"MAX_DECLARED_VARS={MAX_DECLARED_VARS}"
         )
 
-    incidence = validate_incidence_multiplicities(graph, require_cubic=True)
 
     clauses: list[tuple[int, ...]] = []
     for vertex, incident_indices in enumerate(incidence):
@@ -995,15 +1062,52 @@ def min_fill_width_with_ordering(instance: TseitinInstance):
 def solver_effort(
     instance: TseitinInstance,
     solver_name: str = "cd195",
+    *,
+    certify: bool = True,
 ) -> dict[str, object]:
-    """Run PySAT and return an empirical effort record."""
+    """Run PySAT and return an empirical effort record.
+
+    ``certify=True`` (the default, per CLAUDE-R8-23) runs the backend
+    with proof logging, so the returned ``verified`` field reflects the
+    *certified* status: ``True`` iff a DRAT certificate was generated
+    and checked, or (for SAT) the model was verified by the solver.
+    Prior to CLAUDE-R8-23 the default was ``certify=False``, which meant
+    ``verified`` was the raw uncertified solver flag — ``False`` for
+    every UNSAT instance since PR #10, even when the run had succeeded.
+    The ``certification_status`` field is one of:
+
+    * ``"NOT_REQUESTED"`` — ``certify=False``, no certification run;
+    * ``"SAT_MODEL_VERIFIED"`` — SAT, solver-verified model (with or
+      without ``certify=True``);
+    * ``"UNSAT_PROOF_VERIFIED"`` — UNSAT, DRAT proof checked and accepted;
+    * ``"UNSAT_PROOF_INVALID"`` — UNSAT, DRAT proof rejected;
+    * ``"UNSAT_PROOF_UNAVAILABLE"`` — UNSAT, certification requested
+      but no checker could run (e.g. ``drat-trim`` not on the box).
+    """
     from .solvers import solve_pysat
 
     result = solve_pysat(
         instance.n_vars,
         [list(clause) for clause in instance.clauses],
         solver_name=solver_name,
+        certify=certify,
     )
+
+    # Derive the explicit certification_status from what solve_pysat
+    # returned. The verified flag is already the certified one when
+    # certify=True; when certify=False it is the raw solver flag.
+    certificate = getattr(result, "certificate", None)
+    if not certify:
+        status = "NOT_REQUESTED"
+    elif result.satisfiable:
+        status = "SAT_MODEL_VERIFIED"
+    elif certificate is not None and result.verified:
+        status = "UNSAT_PROOF_VERIFIED"
+    elif certificate is not None:
+        status = "UNSAT_PROOF_INVALID"
+    else:
+        status = "UNSAT_PROOF_UNAVAILABLE"
+
     return {
         "solver": result.solver_name,
         "satisfiable": result.satisfiable,
@@ -1011,6 +1115,9 @@ def solver_effort(
         "propagations": result.propagations,
         "elapsed_s": result.elapsed_s,
         "verified": result.verified,
+        "certify_requested": certify,
+        "certification_status": status,
+        "certificate": certificate,
     }
 
 
