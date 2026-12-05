@@ -34,6 +34,7 @@ if str(_LAB_DIR) not in sys.path:
 
 from om_lab.analyze_width import (
     A_VALUES,
+    AnalysisHandoff,
     BUDGET_B,
     CONFIRMATORY_SEED_PREFIX,
     HANDOFF_KIND,
@@ -231,6 +232,31 @@ def test_legacy_manifest_with_forged_handoff_field_still_capped():
     manifest["handoff"] = True
     manifest["verified"] = True
     summary, _rows = _run_official(records, manifest)
+    assert summary["reproducibility_gates"]["passed"] is True
+    assert summary["fitted_model_gate"]["passed"] is True
+    assert summary["primary_disposition"]["disposition"] == "INCONCLUSIVE"
+    assert LEGACY_MANIFEST_CAP_REASON in summary["primary_disposition"]["reasons"]
+    assert summary["analysis_handoff"] is None
+
+
+def test_hand_wrapped_handoff_without_marker_still_capped():
+    """DEE-GD-06: a hand-wrapped AnalysisHandoff without the
+    in-process marker is capped at INCONCLUSIVE and not echoed. The
+    old cap tested only isinstance, so this manifest escaped the cap
+    (it IS an AnalysisHandoff) while _handoff_summary refused to
+    echo it (the marker is False) -- neither capped nor echoed,
+    contradicting the analyze_records docstring. After the fix both
+    use _is_verified_handoff, so the cap applies. The gates still
+    report PASS, proving the cap -- not the data -- blocks the
+    verdict. Only the marker is missing here: the kind is right and
+    the fields are the frozen ones, so this test pins the marker
+    condition alone."""
+    records = _complete_records()
+    manifest = _frozen_manifest_for(records)
+    manifest["kind"] = HANDOFF_KIND
+    wrapped = AnalysisHandoff(manifest)
+    assert wrapped._nova_issued is False  # the class default; nothing set it
+    summary, _rows = _run_official(records, wrapped)
     assert summary["reproducibility_gates"]["passed"] is True
     assert summary["fitted_model_gate"]["passed"] is True
     assert summary["primary_disposition"]["disposition"] == "INCONCLUSIVE"
