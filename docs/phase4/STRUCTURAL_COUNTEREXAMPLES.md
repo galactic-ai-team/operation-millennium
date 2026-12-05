@@ -79,7 +79,7 @@ The suite actively checks rejection of:
 - **invalid edge endpoints** — an endpoint out of range for
   ``n_vertices`` or negative, rejected by ``validate_graph`` at
   encode time and by ``components`` at label time (M21,
-  ``test_components_rejects_out_of_range_endpoints``);
+  ``test_r8_08_components_rejects_out_of_range_endpoints``);
 - **missing or extra clauses** — a hand-edited ``TseitinInstance``
   whose clauses disagree with ``encode_tseitin(graph, charges,
   edge_ids)``, rejected by ``validate_encoding`` (M10, M11);

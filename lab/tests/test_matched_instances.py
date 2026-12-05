@@ -462,10 +462,16 @@ def test_r8_08_components_rejects_out_of_range_endpoints():
     bad = SimpleGraph(4, ((0, 1), (1, 2), (2, 99), (3, 0)))
     with pytest.raises(ValueError, match="out of range"):
         components(bad)
-    # Every label function that goes through components() must now refuse
+    # Every label function that goes through components() must now refuse.
+    # is_parity_satisfiable / parity_obstruction take a TseitinInstance
+    # (Lumi repair of Dee's draft, which passed (graph, charges)).
+    from dataclasses import replace
+    from om_lab.matched_instances import encode_tseitin, k4
+
+    inst_bad = replace(encode_tseitin(k4(), (0, 0, 0, 0)), graph=bad)
     for fn in (is_parity_satisfiable, parity_obstruction):
         with pytest.raises(ValueError, match="out of range"):
-            fn(bad, (0, 0, 0, 0))
+            fn(inst_bad)
     with pytest.raises(ValueError, match="out of range"):
         component_charge_parities(bad, (0, 0, 0, 0))
 
