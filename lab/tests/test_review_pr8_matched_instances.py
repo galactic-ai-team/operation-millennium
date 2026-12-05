@@ -53,10 +53,9 @@ def test_r8_03_dee_constructors_match_independent_definitions():
     registered_4v = results.pop("moebius_ladder(2) (registered 4-vertex ladder)")
     assert all(results.values()), results
     assert r8.girth(r8.g_petersen()) == 5  # cubic, 10 vertices, girth 5: the Petersen graph
-    assert registered_4v is False  # CLAUDE-R8-04, pinned below
+    assert registered_4v is True  # CLAUDE-R8-04 CLOSED: moebius_ladder(2) now yields K4
 
 
-@pytest.mark.xfail(strict=True, reason="CLAUDE-R8-04 OPEN: moebius_ladder(2) rejects the registered 4-vertex ladder")
 def test_r8_04_registered_4_vertex_moebius_ladder_is_generated():
     assert mi.moebius_ladder(2).edges == r8.g_moebius(2).edges
 
@@ -110,7 +109,7 @@ EXPECTED_CLASSIFICATION = {
     "M22": r8.REJECTED_AT_CONSTRUCTION, "M23": r8.REJECTED_AT_CONSTRUCTION, "M24": r8.REJECTED_AT_CONSTRUCTION,
     "M25": r8.REJECTED_AT_CONSTRUCTION, "M26": r8.ACCEPTED_CONSISTENT, "M27": r8.ACCEPTED_CONSISTENT,
     "M28": r8.ACCEPTED_CONSISTENT, "M29": r8.ACCEPTED_CONSISTENT, "M30": r8.ACCEPTED_CONSISTENT,
-    "M31": r8.REJECTED_AT_CONSTRUCTION, "M32": r8.REJECTED_AT_CONSTRUCTION, "M33": r8.REJECTED_AT_CONSTRUCTION,
+    "M31": r8.ACCEPTED_CONSISTENT, "M32": r8.REJECTED_AT_CONSTRUCTION, "M33": r8.REJECTED_AT_CONSTRUCTION,
 }
 
 
@@ -175,8 +174,9 @@ def test_r8_05_pr10_certifier_rejects_integrity_attacks(attack_matrix):
         status = str(certify_tseitin_by_construction(inst)["verification_status"])
         assert status == "INVALID", (case_id, status)
     statuses = r8.certifier_on_accepted_attacks(list(attack_matrix.values()))
-    assert set(statuses) == {"M06", *EXPECTED_A5_LABELS}
+    assert set(statuses) == {"M06", *EXPECTED_A5_LABELS, "M31"}
     assert statuses["M06"] == "NOT_APPLICABLE"
+    assert statuses["M31"] == "NOT_APPLICABLE"  # M31: K4 (moebius_ladder(2)), all-zero charge, SAT
     for case_id, label in EXPECTED_A5_LABELS.items():
         expected = "UNSAT_KNOWN_BY_CONSTRUCTION" if label == "UNSAT" else "NOT_APPLICABLE"
         assert statuses[case_id] == expected, (case_id, statuses[case_id])
