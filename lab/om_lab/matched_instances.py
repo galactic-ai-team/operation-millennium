@@ -206,10 +206,12 @@ def _build_incidence_list(graph: SimpleGraph) -> tuple[tuple[int, ...], ...]:
     has asserted the graph is well formed, so the redundant checks in
     :func:`validate_incidence_multiplicities` are wasted work.  This
     function does **not** check endpoint range, self-loops, duplicates
-    or cubicness; it raises ``IndexError`` on an out-of-range endpoint
-    (a natural "garbage in, garbage out" failure for the skip-validation
-    path) and behaves as expected on self-loops (which the downstream
-    per-vertex "Tseitin 3-CNF requires degree 3" check will catch).
+    or cubicness; an endpoint ``>= n_vertices`` raises ``IndexError``
+    here, while a negative endpoint is only caught downstream (the
+    per-vertex "Tseitin 3-CNF requires degree 3" check, or the
+    ``components()`` endpoint check in the metadata step, which raises
+    ``ValueError``).  Self-loops behave as expected (the downstream
+    per-vertex "Tseitin 3-CNF requires degree 3" check catches them).
 
     Callers who want validation should use
     :func:`validate_incidence_multiplicities` directly, or leave
@@ -1082,7 +1084,9 @@ def solver_effort(
     * ``"UNSAT_PROOF_VERIFIED"`` — UNSAT, DRAT proof checked and accepted;
     * ``"UNSAT_PROOF_INVALID"`` — UNSAT, DRAT proof rejected;
     * ``"UNSAT_PROOF_UNAVAILABLE"`` — UNSAT, certification requested
-      but no checker could run (e.g. ``drat-trim`` not on the box).
+      but ``solve_pysat`` attached no certificate (defensive fallback;
+      through ``solve_pysat`` it always attaches one for UNSAT when
+      ``certify=True``).
     """
     from .solvers import solve_pysat
 

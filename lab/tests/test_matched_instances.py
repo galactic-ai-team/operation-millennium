@@ -565,3 +565,21 @@ def test_r8_23_solver_effort_certify_false_is_not_requested():
     assert result["satisfiable"] is False
     assert result["certify_requested"] is False
     assert result["certification_status"] == "NOT_REQUESTED"
+
+
+def test_r8_23_solver_effort_unsat_proof_verified_by_default():
+    """R8-23: UNSAT with the default certify=True reports
+    UNSAT_PROOF_VERIFIED (the DRAT proof is generated and checked by
+    the internal checker); 'verified' is the certified flag, not the
+    raw solver flag."""
+    pytest.importorskip("pysat")
+    from om_lab.matched_instances import k4, encode_tseitin, solver_effort
+
+    inst = encode_tseitin(k4(), (1, 0, 0, 0))  # UNSAT (odd charge)
+    result = solver_effort(inst)
+    assert result["satisfiable"] is False
+    assert result["verified"] is True
+    assert result["certify_requested"] is True
+    assert result["certification_status"] == "UNSAT_PROOF_VERIFIED"
+    assert result["certificate"] is not None
+    assert result["certificate"]["result"] == "VALID"
