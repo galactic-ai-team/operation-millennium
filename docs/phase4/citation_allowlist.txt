@@ -102,6 +102,9 @@ test_r8_14_dee_pair_assertions_miss_a_broken_encoder_that_a3_catches
 # Pre-fix name; the test flipped to require agreement
 # (test_r8_18_former_disagreements_now_agree et al.).
 test_r8_18_concrete_disagreement_is_reproducible
+# Pre-fix name from REVIEW_PR24_CLAUDE.md; renamed when Dee's Gate B patch closed
+# CLAUDE-R8-08 (now test_r8_08_components_reject_invalid_edges_so_the_label_cannot_flip).
+test_r8_08_components_drop_invalid_edges_and_flip_the_label
 # Abbreviated family references in REVIEW_PR24_CLAUDE.md
 # ("through test_r8_01 and test_r8_20"), not single test ids.
 # The full ids are test_r8_01_* and test_r8_20_*.

@@ -436,3 +436,150 @@ class TestRepairR8_18:
         got = min_fill_width_with_ordering(instance)
         assert got.width == expected.width
         assert got.ordering == expected.ordering
+
+
+# ---------------------------------------------------------------------------
+# CLAUDE-R8-08 / R8-10 / R8-19 / R8-22 / R8-23 regression tests
+# ---------------------------------------------------------------------------
+
+
+def test_r8_08_components_rejects_out_of_range_endpoints():
+    """R8-08: components() refuses out-of-range endpoints instead of
+    silently dropping them (previously flipped is_parity_satisfiable on
+    a hand-built graph)."""
+    from om_lab.matched_instances import (
+        SimpleGraph,
+        components,
+        is_parity_satisfiable,
+        parity_obstruction,
+        component_charge_parities,
+    )
+
+    # Valid 4-cycle
+    good = SimpleGraph(4, ((0, 1), (1, 2), (2, 3), (3, 0)))
+    assert len(components(good)) == 1
+    # Same graph with one endpoint re-pointed to vertex 99
+    bad = SimpleGraph(4, ((0, 1), (1, 2), (2, 99), (3, 0)))
+    with pytest.raises(ValueError, match="out of range"):
+        components(bad)
+    # Every label function that goes through components() must now refuse.
+    # is_parity_satisfiable / parity_obstruction take a TseitinInstance
+    # (Lumi repair of Dee's draft, which passed (graph, charges)).
+    from dataclasses import replace
+    from om_lab.matched_instances import encode_tseitin, k4
+
+    inst_bad = replace(encode_tseitin(k4(), (0, 0, 0, 0)), graph=bad)
+    for fn in (is_parity_satisfiable, parity_obstruction):
+        with pytest.raises(ValueError, match="out of range"):
+            fn(inst_bad)
+    with pytest.raises(ValueError, match="out of range"):
+        component_charge_parities(bad, (0, 0, 0, 0))
+
+
+def test_r8_10_encode_tseitin_validate_false_skips_incidence_check():
+    """R8-10: validate=False truly skips validate_incidence_multiplicities,
+    so a self-loop (which validate=True rejects with a specific message)
+    falls through to the downstream per-vertex check instead."""
+    from om_lab.matched_instances import SimpleGraph, encode_tseitin
+
+    # 3-vertex graph with a self-loop at vertex 0
+    bad = SimpleGraph(3, ((0, 0), (0, 1), (1, 2), (2, 0)))
+    # validate=True -> the specific "self-loop is not allowed" error
+    with pytest.raises(ValueError, match="self-loop"):
+        encode_tseitin(bad, (0, 0, 0))
+    # validate=False -> skips the self-loop check; the "requires degree 3"
+    # downstream check fires (vertex 0 gets 4 incidence entries)
+    with pytest.raises(ValueError) as exc_info:
+        encode_tseitin(bad, (0, 0, 0), validate=False)
+    msg = str(exc_info.value)
+    assert "self-loop" not in msg, msg
+    assert "degree" in msg.lower() or "requires degree 3" in msg, msg
+
+
+def test_r8_19_module_docstring_states_both_directions():
+    """R8-19: the module docstring must state both directions of the
+    connected parity criterion, not only the if-direction."""
+    import om_lab.matched_instances as mi
+    doc = mi.__doc__ or ""
+    assert "both directions" in doc.lower() or "both" in doc.lower(), (
+        "module docstring should state both directions, not only the "
+        "summation argument"
+    )
+    assert "spanning" in doc.lower(), (
+        "module docstring should name the spanning-tree construction "
+        "(the converse direction)"
+    )
+
+
+def test_r8_22_structural_counterexamples_names_all_negative_cases():
+    """R8-22: STRUCTURAL_COUNTEREXAMPLES.md negative-cases list names
+    the extended cases the tests now cover."""
+    from pathlib import Path
+    # Repo-root-relative path: docs/phase4/STRUCTURAL_COUNTEREXAMPLES.md
+    md = Path(__file__).resolve().parents[2] / "docs" / "phase4" / "STRUCTURAL_COUNTEREXAMPLES.md"
+    if not md.exists():
+        pytest.skip(f"{md} not found; cannot check documentation update")
+    text = md.read_text(encoding="utf-8")
+    for required in (
+        "invalid edge endpoints",
+        "missing or extra clauses",
+        "swapped or duplicated edge identifiers",
+        "non-int or over-cap edge identifiers",
+    ):
+        assert required in text, (
+            f"STRUCTURAL_COUNTEREXAMPLES.md must mention {required!r} "
+            "in the negative-cases section"
+        )
+
+
+def test_r8_23_solver_effort_certifies_by_default():
+    """R8-23: solver_effort now defaults to certify=True and reports
+    certification_status; 'verified' is no longer the raw uncertified
+    solver flag."""
+    pytest.importorskip("pysat")
+    import inspect
+    from om_lab.matched_instances import k4, encode_tseitin, solver_effort
+
+    sig = inspect.signature(solver_effort)
+    assert sig.parameters["certify"].default is True, (
+        "R8-23: solver_effort must default to certify=True"
+    )
+    # Small SAT instance: K_4 all-zero charge
+    inst = encode_tseitin(k4(), (0, 0, 0, 0))
+    result = solver_effort(inst)
+    assert result["satisfiable"] is True
+    assert result["verified"] is True
+    assert result["certify_requested"] is True
+    assert result["certification_status"] == "SAT_MODEL_VERIFIED"
+
+
+def test_r8_23_solver_effort_certify_false_is_not_requested():
+    """R8-23: certify=False reports NOT_REQUESTED, so a caller reading
+    'verified: False' on UNSAT knows it means 'not certified', not
+    'wrong'."""
+    pytest.importorskip("pysat")
+    from om_lab.matched_instances import k4, encode_tseitin, solver_effort
+
+    inst = encode_tseitin(k4(), (1, 0, 0, 0))  # UNSAT (odd charge)
+    result = solver_effort(inst, certify=False)
+    assert result["satisfiable"] is False
+    assert result["certify_requested"] is False
+    assert result["certification_status"] == "NOT_REQUESTED"
+
+
+def test_r8_23_solver_effort_unsat_proof_verified_by_default():
+    """R8-23: UNSAT with the default certify=True reports
+    UNSAT_PROOF_VERIFIED (the DRAT proof is generated and checked by
+    the internal checker); 'verified' is the certified flag, not the
+    raw solver flag."""
+    pytest.importorskip("pysat")
+    from om_lab.matched_instances import k4, encode_tseitin, solver_effort
+
+    inst = encode_tseitin(k4(), (1, 0, 0, 0))  # UNSAT (odd charge)
+    result = solver_effort(inst)
+    assert result["satisfiable"] is False
+    assert result["verified"] is True
+    assert result["certify_requested"] is True
+    assert result["certification_status"] == "UNSAT_PROOF_VERIFIED"
+    assert result["certificate"] is not None
+    assert result["certificate"]["result"] == "VALID"
