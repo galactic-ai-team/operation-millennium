@@ -330,7 +330,7 @@ printf '0\n' > "${ROOT}/drat-trim-smoke/smoke.drat"
 grep -q "^s VERIFIED" <(tr -d '\r' < "${ROOT}/drat-trim-smoke/smoke.out") \
     || die "built drat-trim smoke test did not print 's VERIFIED'; see ${ROOT}/drat-trim-smoke/smoke.out"
 say "drat-trim smoke test passed (synthetic [[1],[-1]] verified)"
-python3 - <<EOF || die "failed to write the drat-trim provenance file"
+"${VENV_PY}" - <<EOF || die "failed to write the drat-trim provenance file"
 import json
 json.dump({
     "repo": "${DRAT_TRIM_REPO}",
