@@ -63,13 +63,25 @@ _CORRELATION_FEATURES = [f for f in FEATURE_NAMES if f not in {"n_vars"}]
 
 
 def read_jsonl(path: str | Path) -> list[dict]:
-    """Read harness JSONL records, skipping blank lines."""
+    """Read harness JSONL records, skipping blank lines.
+
+    A malformed line raises ValueError naming the file and line.
+
+    Finding NOVA-R10-16: a malformed line used to raise a raw
+    ``json.JSONDecodeError``. Mirrors ``analyze_width.read_jsonl``
+    (PR #65), which is not reused here because ``analyze_width``
+    imports matplotlib/numpy at module level and this script
+    imports only ``features``/``generators``.
+    """
     records: list[dict] = []
     with Path(path).open(encoding="utf-8") as f:
-        for line in f:
+        for line_no, line in enumerate(f, start=1):
             line = line.strip()
             if line:
-                records.append(json.loads(line))
+                try:
+                    records.append(json.loads(line))
+                except ValueError as exc:
+                    raise ValueError(f"{path}:{line_no}: malformed record ({exc})") from exc
     return records
 
 
