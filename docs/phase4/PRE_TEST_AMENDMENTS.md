@@ -1,10 +1,17 @@
 # Pre-test protocol amendments to OM-C001-R2
 
-**Status: DRAFT** — Gate E item 3 evidence ("All pre-test amendments
-approved and recorded", `docs/phase4/GATE_E_CHECKLIST.md` item 3).
-**Base:** `dev` @ `b4d2197` (merge of PR #42). **Written:** 2026-11-28,
-Nova. **Not signed off:** Dee cross-review and Lumi acceptance are
-still owed. Nothing in this document claims anything about P vs NP,
+**Status: DRAFT, status column refreshed 2026-12-17** — Gate E
+item 3 evidence ("All pre-test amendments approved and recorded",
+`docs/phase4/GATE_E_CHECKLIST.md` item 3). **Base:** `dev` @
+`b4d2197` (merge of PR #42). **Written:** 2026-11-28, Nova.
+**Refreshed:** 2026-12-17, Nova — the nine UNAPPROVED/Partial
+statuses now record Lumi's 2026-11-29 decisions, Nova's approve
+dispositions (2026-12-16) and Dee's agreement (2026-12-17) under
+the Nov 28 rule (Nova + Dee cross-review, Lumi verifies
+independently); amendment texts are unchanged from the draft.
+**Not signed off:** Gate E item 3 sign-off still requires Lumi's
+verification of this refresh (and, for A-11, the PR #40 Low fix).
+Nothing in this document claims anything about P vs NP,
 and no held-out instance (70–99 / the 840-instance population) was
 generated, run or read to produce it. Every entry below is
 [Empirical Observation] from repo inspection (docs + git history) at
@@ -67,26 +74,30 @@ yet recorded in the repo — see Open item 8.
 |----|-----------|-----------------|
 | A-1 | Execution settings pinned (A01) | Approved |
 | A-2 | Verification semantics (A02) | Approved |
-| A-3 | Population identity, strict types, response recomputation (A03) | Partial — Ace ruling + Lumi merge; Dee review outstanding |
-| A-4 | Undefined bootstrap replicates yield INCONCLUSIVE (A04) | Partial — Lumi merge only; assigned Dee review not found |
-| A-5 | Secondary reporting with explicit denominators (A05) | **UNAPPROVED** (I32 part; also never implemented) |
-| A-6 | Two-stage freeze + trusted analysis handoff (A06) | Partial — plan recorded + Lumi merges; final acceptance incomplete |
+| A-3 | Population identity, strict types, response recomputation (A03) | Approved — as implemented (PR #26 `665b165`, PR #29 `8af77f0`, PR #25 `9842cfc`); Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee agreed at disposition level 2026-12-17 |
+| A-4 | Undefined bootstrap replicates yield INCONCLUSIVE (A04) | Approved — as implemented (PR #15 `0f55084`); Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 |
+| A-5 | Secondary reporting with explicit denominators (A05) | Approved — as implemented (PR #53 `995f67a`): I32 reported as a secondary statistic, not a gate; Lumi decided 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 |
+| A-6 | Two-stage freeze + trusted analysis handoff (A06) | Approved — as implemented (PR #28 `5f04e52`, PR #34 `2c45258`, PR #36 `5bcb5d4`); Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 |
 | A-7 | Only Lumi authorizes; no inspection before lock (A07) | Approved |
-| A-8 | Reproduction policy (A08) | **UNAPPROVED** |
-| A-9 | Post-unblinding failures invalidate the disposition (A09) | **UNAPPROVED** |
-| A-10 | INCONCLUSIVE cap on legacy-manifest analysis | Partial — Lumi merge only; Dee review pending |
-| A-11 | Offered manifest must be the frozen record's own (item 12) | Partial — Lumi merge only; Dee review pending |
-| A-12 | Handoff enforces the runner's integrity verdicts (D02-R3) | Partial — Lumi merge only; Dee review pending |
+| A-8 | Reproduction policy (A08) | Approved — as written; RULES.md §7 + run guard (PR #55 `e91813c`); Lumi decided 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 |
+| A-9 | Post-unblinding failures invalidate the disposition (A09) | Approved — as a procedural rule; RULES.md §6 (PR #53 `995f67a`); Lumi decided 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 |
+| A-10 | INCONCLUSIVE cap on legacy-manifest analysis | Approved — as implemented (PR #41 `85d3393`); Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 |
+| A-11 | Offered manifest must be the frozen record's own (item 12) | Approved — as implemented (PR #40 `d0ea184`); Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 subject to the PR #40 Low fix (separate patch in flight) |
+| A-12 | Handoff enforces the runner's integrity verdicts (D02-R3) | Approved — as implemented (PR #37 `4cf2506`); Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 |
 | A-13 | Population completeness: exact 840 IDs, subset refusal (ACE-PLAN-02) | Approved |
 | A-14 | Reproduction gate split into two cases (ACE-PLAN-04) | Approved |
 | A-15 | Retained-certificate verification: audit the retained files (ACE-PLAN-05) | Approved |
 
-Three amendments are **UNAPPROVED** (A-5, A-8, A-9). Six are
-**Partial** (A-3, A-4, A-6, A-10, A-11, A-12). Gate E item 3 asks
-for "all pre-test amendments approved and recorded": on this
-record, item 3 is not yet satisfied — the team needs an explicit
-adopt-or-reject decision for each UNAPPROVED amendment, and the
-outstanding Dee reviews for the Partial ones.
+All fifteen amendments now record an approved status. The nine
+formerly UNAPPROVED/Partial amendments (A-3, A-4, A-5, A-6, A-8,
+A-9, A-10, A-11, A-12) carry Lumi's 2026-11-29 decisions, Nova's
+approve dispositions of 2026-12-16 and Dee's agreement of
+2026-12-17 under the Nov 28 rule (Nova + Dee cross-review, Lumi
+verifies independently); A-3 was agreed by Dee at disposition
+level, and A-11 subject to a separate PR #40 Low fix. This refresh
+records those dispositions; Gate E item 3 sign-off itself remains
+under the Nov 28 rule (Lumi's verification of this refresh, and
+the A-11 condition cleared).
 
 ## Amendments
 
@@ -181,13 +192,18 @@ outstanding Dee reviews for the Partial ones.
   Dee's independent review of PR #26 was still pending at merge —
   commit `6d09996`'s own message says "Closes (pending Dee's
   independent review)". No in-repo Dee review of PR #26 was found
-  after `665b165`. Lumi merged PR #26 and PR #29.
+  after `665b165`. Lumi merged PR #26 and PR #29. Lumi decided
+  ADOPT as implemented 2026-11-29
+  (`docs/phase4/AMENDMENT_DISPOSITIONS.md`). Nova dispositioned
+  approve 2026-12-16; Dee agreed at disposition level 2026-12-17
+  (Nov 28 rule).
 - **Approval link.**
   `docs/phase4/ACE_GATES_BDE_RULING_2026-11-25.md` §1 (D1, D4
   PASS); `docs/phase4/CLOSURE_LEDGER.md` §2 (D1, D3, D4 rows);
   merge commits `665b165`, `8af77f0`, `9842cfc`.
-- **Status: Partial — Ace ruling + Lumi merge; Dee review
-  outstanding.**
+- **Status: Approved — as implemented (PR #26, PR #29, PR #25);
+  Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16,
+  Dee agreed at disposition level 2026-12-17.**
 
 ### A-4 — Undefined bootstrap replicates yield INCONCLUSIVE (A04)
 
@@ -208,12 +224,15 @@ outstanding Dee reviews for the Partial ones.
   The fix was delivered by Nova in PR #15;
   `docs/phase4/reviews/REVIEW_PR10_NOVA.md` §5 says "Dee remains
   the reviewer of these fixes" — no in-repo Dee review of PR #15
-  was found. Lumi merged PR #15.
+  was found. Lumi merged PR #15. Lumi decided ADOPT as implemented
+  2026-11-29. Nova dispositioned approve 2026-12-16; Dee agreed
+  2026-12-17 (Nov 28 rule).
 - **Approval link.** Merge commit `0f55084` (Lumi's merge only);
   reviewer assignment in `docs/phase4/reviews/REVIEW_PR10_NOVA.md`
   §5.
-- **Status: Partial — Lumi merge only; assigned Dee review not
-  found in-repo.**
+- **Status: Approved — as implemented (PR #15); Lumi
+  ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee
+  agreed 2026-12-17.**
 
 ### A-5 — Secondary reporting with explicit denominators (A05)
 
@@ -226,19 +245,27 @@ outstanding Dee reviews for the Partial ones.
   M2 and M3 "using the same held-out MAE statistic" without naming
   the denominators.
 - **Commit / PR.** Proposed in ADVERSARIAL_REVIEW_01 §3 B5.5 and
-  §5 A05, commit `c9a1b55`. **Implementation status (verified by
-  grep at base `b4d2197`): `lab/om_lab/analyze_width.py` reports
-  `improvement_m2` = 1 − MAE2/MAE0 and `improvement_m3` =
-  1 − MAE3/MAE0, but contains no I32 — the I32 denominator
-  convention was never implemented.** The pilot numbers (M2 +0.167,
-  M3 +0.127, hence I32 ≈ −0.048) appear only in
-  ADVERSARIAL_REVIEW_01 §3 B5.5 and §9.
-- **Approved by.** None recorded.
-- **Approval link.** None. Evidence of proposal:
-  `docs/phase4/ADVERSARIAL_REVIEW_01.md` §3 B5.5, §5 A05.
-- **Status: UNAPPROVED** (for the new I32 part; the M2/M3-vs-M0
-  reporting was already §3.11). Open question: still owed, or
-  dropped? No in-repo decision either way was found.
+  §5 A05, commit `c9a1b55`. **Implementation status:** implemented in PR #53
+  (merge `995f67a`) per Lumi's 2026-11-29 decision (implement now,
+  before any freeze): `lab/om_lab/analyze_width.py` reports
+  I32 = 1 − MAE3/MAE2 as a secondary statistic with explicit
+  numerator/denominator fields, null + reason when MAE2 is zero,
+  and `primary_disposition` does not read the I32 fields (report
+  it, do not gate on it). The M2/M3-vs-M0 reporting
+  (`improvement_m2` = 1 − MAE2/MAE0, `improvement_m3` =
+  1 − MAE3/MAE0) was already present. (At the draft base `b4d2197`
+  I32 was indeed absent, and the pilot numbers M2 +0.167, M3 +0.127
+  then appeared only in ADVERSARIAL_REVIEW_01 §3 B5.5 and §9.)
+- **Approved by.** Lumi decided 2026-11-29: implement now, before
+  any freeze, as a secondary statistic, not a gate
+  (`docs/phase4/AMENDMENT_DISPOSITIONS.md`). Nova dispositioned
+  approve 2026-12-16; Dee agreed 2026-12-17 (Nov 28 rule).
+- **Approval link.** `docs/phase4/AMENDMENT_DISPOSITIONS.md`
+  (Lumi decision 2026-11-29); merge commit `995f67a`. Evidence of
+  proposal: `docs/phase4/ADVERSARIAL_REVIEW_01.md` §3 B5.5, §5 A05.
+- **Status: Approved — as implemented (PR #53): I32 reported as a
+  secondary statistic, not a gate; Lumi decided 2026-11-29; Nova
+  approve 2026-12-16, Dee agreed 2026-12-17.**
 
 ### A-6 — Two-stage freeze + trusted analysis handoff (A06)
 
@@ -281,14 +308,19 @@ outstanding Dee reviews for the Partial ones.
   `docs/phase4/CLOSURE_LEDGER.md` §5 (base `2c45258`) lists as
   still to do: Dee's independent regression review of PR #34 and
   Claude's integration, Ace's re-review, and Lumi's final
-  acceptance. No later in-repo record of any of those was found.
+  acceptance. No later in-repo record of any of those was found
+  at the draft base. Lumi decided ADOPT as implemented 2026-11-29,
+  with Nova + Dee + Lumi final acceptance in place of Ace's
+  re-review. Nova dispositioned approve 2026-12-16; Dee agreed
+  2026-12-17 (Nov 28 rule).
 - **Approval link.** `docs/phase4/reviews/REVIEW_PR11_ACE.md` §6
   (ACE-PLAN-01); `docs/phase4/ACE_GATES_BDE_RULING_2026-11-25.md`
   §1 (ACE-GATE-D-02 OPEN); `docs/phase4/CLOSURE_LEDGER.md` §2
   (ACE-GATE-D-02 row) and §5; merge commits `5f04e52`,
   `2c45258`, `5bcb5d4`.
-- **Status: Partial — plan recorded + Lumi merges; final acceptance
-  incomplete.**
+- **Status: Approved — as implemented (PR #28, PR #34, PR #36);
+  Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16,
+  Dee agreed 2026-12-17.**
 
 ### A-7 — Only Lumi authorizes; no inspection before lock (A07)
 
@@ -324,15 +356,25 @@ outstanding Dee reviews for the Partial ones.
   first complete result must not be replaced with a more favorable
   rerun; both results are retained and discrepancies documented.
 - **Commit / PR.** Proposed in ADVERSARIAL_REVIEW_01 §5 A08,
-  commit `c9a1b55`. Partially implemented: Stage A requires the
-  independent-reproduction hash to equal the training-record hash
-  (PR #28, runner report §10.1). The "retain both results /
-  do-not-replace" rule is procedural; no code implementing it was
-  found in the repo.
-- **Approved by.** None recorded.
-- **Approval link.** None. Evidence of proposal:
+  commit `c9a1b55`. Implemented in PR #55 (merge `e91813c`) per
+  Lumi's 2026-11-29 decision (adopt as written): recorded as
+  `docs/RULES.md` §7, with a code guard in `run_split` refusing a
+  confirmatory test run into a directory holding a complete
+  manifest for the same frozen population. (Stage A already
+  required the independent-reproduction hash to equal the
+  training-record hash, PR #28, runner report §10.1; at the draft
+  base `b4d2197` no code implementing the do-not-replace rule had
+  been found.)
+- **Approved by.** Lumi decided 2026-11-29: adopt as written
+  (`docs/phase4/AMENDMENT_DISPOSITIONS.md`). Nova dispositioned
+  approve 2026-12-16; Dee agreed 2026-12-17 (Nov 28 rule).
+- **Approval link.** `docs/phase4/AMENDMENT_DISPOSITIONS.md`
+  (Lumi decision 2026-11-29); `docs/RULES.md` §7; merge commit
+  `e91813c`. Evidence of proposal:
   `docs/phase4/ADVERSARIAL_REVIEW_01.md` §5 A08.
-- **Status: UNAPPROVED.**
+- **Status: Approved — as written; RULES.md §7 + run guard
+  (PR #55); Lumi decided 2026-11-29; Nova approve 2026-12-16, Dee
+  agreed 2026-12-17.**
 
 ### A-9 — Post-unblinding failures invalidate the disposition (A09)
 
@@ -345,14 +387,24 @@ outstanding Dee reviews for the Partial ones.
   confirmatory claim requires a new registered protocol and a fresh
   held-out population.
 - **Commit / PR.** Proposed in ADVERSARIAL_REVIEW_01 §5 A09,
-  commit `c9a1b55`. No implementation was found in code or docs.
-  (The INCONCLUSIVE cap in A-10 is adjacent — it caps
-  legacy-manifest analyses — but it is not the A09 rule: it does not
-  cover post-unblinding failures.)
-- **Approved by.** None recorded.
-- **Approval link.** None. Evidence of proposal:
+  commit `c9a1b55`. Implemented as a procedural rule in PR #53
+  (merge `995f67a`) per Lumi's 2026-11-29 decision: recorded as
+  `docs/RULES.md` §6, deliberately with no code guard, since no
+  code can know a failure was discovered after unblinding. (The
+  INCONCLUSIVE cap in A-10 is adjacent — it caps legacy-manifest
+  analyses — but it is not the A09 rule: it does not cover
+  post-unblinding failures.)
+- **Approved by.** Lumi decided 2026-11-29: record as a
+  procedural rule (`docs/phase4/AMENDMENT_DISPOSITIONS.md`). Nova
+  dispositioned approve 2026-12-16; Dee agreed 2026-12-17 (Nov 28
+  rule).
+- **Approval link.** `docs/phase4/AMENDMENT_DISPOSITIONS.md`
+  (Lumi decision 2026-11-29); `docs/RULES.md` §6; merge commit
+  `995f67a`. Evidence of proposal:
   `docs/phase4/ADVERSARIAL_REVIEW_01.md` §5 A09.
-- **Status: UNAPPROVED.**
+- **Status: Approved — as a procedural rule; RULES.md §6 (PR #53);
+  Lumi decided 2026-11-29; Nova approve 2026-12-16, Dee agreed
+  2026-12-17.**
 
 ### A-10 — INCONCLUSIVE cap on legacy-manifest confirmatory analysis
 
@@ -381,12 +433,15 @@ outstanding Dee reviews for the Partial ones.
   Dee cross-review was pending at delivery — recorded only in
   Nova's delivery note OUTSIDE the repo
   (`~/workspace/operation-millennium-gate-e12-cap-note.md`); no
-  in-repo Dee review was found.
+  in-repo Dee review was found. Lumi decided ADOPT as implemented
+  2026-11-29. Nova dispositioned approve 2026-12-16; Dee agreed
+  2026-12-17 (Nov 28 rule).
 - **Approval link.** Merge commit `85d3393`; runner report
   `docs/phase3/OM-C001-R2_RUNNER.md` §10.11 (proposal + rule
   statement).
-- **Status: Partial — Lumi merge only; Dee review pending (per
-  delivery note, not in-repo).**
+- **Status: Approved — as implemented (PR #41); Lumi
+  ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee
+  agreed 2026-12-17.**
 
 ### A-11 — Offered manifest must be the frozen record's own (Gate E item 12)
 
@@ -410,11 +465,16 @@ outstanding Dee reviews for the Partial ones.
 - **Approved by.** Lumi merged PR #40 (merge commit `d0ea184`).
   Dee cross-review was pending at delivery — recorded only in
   Nova's delivery notes OUTSIDE the repo; no in-repo Dee review
-  was found.
+  was found. Lumi decided ADOPT as implemented 2026-11-29. Nova
+  dispositioned approve 2026-12-16; Dee agreed 2026-12-17 subject
+  to the PR #40 Low fix (a separate patch in flight), so this
+  approval is conditional until that fix lands (Nov 28 rule).
 - **Approval link.** Merge commit `d0ea184`; rule statement in
   `docs/phase3/OM-C001-R2_RUNNER.md` §10.11.
-- **Status: Partial — Lumi merge only; Dee review pending (per
-  delivery note, not in-repo).**
+- **Status: Approved — as implemented (PR #40), conditional:
+  Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16,
+  Dee agreed 2026-12-17 subject to the PR #40 Low fix (separate
+  patch in flight).**
 
 ### A-12 — Handoff enforces the runner's integrity verdicts (D02-R3)
 
@@ -438,10 +498,14 @@ outstanding Dee reviews for the Partial ones.
   author Nova, 2026-11-28.
 - **Approved by.** Lumi merged PR #37 (merge commit `4cf2506`).
   Dee regression review was pending per CLOSURE_LEDGER §5; no
-  in-repo Dee review was found.
+  in-repo Dee review was found. Lumi decided ADOPT as implemented
+  2026-11-29. Nova dispositioned approve 2026-12-16; Dee agreed
+  2026-12-17 (Nov 28 rule).
 - **Approval link.** Merge commit `4cf2506`; rule statement in
   `docs/phase3/OM-C001-R2_RUNNER.md` §10.11.
-- **Status: Partial — Lumi merge only; Dee review pending.**
+- **Status: Approved — as implemented (PR #37); Lumi
+  ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee
+  agreed 2026-12-17.**
 
 ### A-13 — Population completeness: exact 840 IDs, subset refusal, partial marking (ACE-PLAN-02)
 
@@ -670,12 +734,20 @@ listed so the record shows they were considered and set aside.
    a set-level approval of A01–A09 by Lumi. The only coordinator
    approvals on record are Lumi's merges of the implementing PRs.
    A-5, A-8 and A-9 have no approval record at all.
+   Update 2026-12-17: the nine UNAPPROVED/Partial amendments now
+   carry per-amendment approvals — Lumi's 2026-11-29 decisions
+   plus Nova (2026-12-16) and Dee (2026-12-17) agreement under
+   the Nov 28 rule; see the refreshed statuses above. No set-level
+   approval was created; the approvals are per-amendment.
 3. **Dee's independent reviews are outstanding in-repo.** PR #26
    (pending per commit `6d09996`'s message), PR #34/#36/#37
    (pending per `CLOSURE_LEDGER.md` §5), PR #15's PR #9 repairs
    ("Dee remains the reviewer", REVIEW_PR10_NOVA.md §5), PR
    #40/#41 (pending per Nova's delivery notes, outside the repo).
    No in-repo Dee review of any of these was found.
+   Update 2026-12-17: Dee agreed with all nine amendment
+   dispositions (A-3 at disposition level; A-11 subject to the
+   PR #40 Low fix) and cross-reviewed PRs #40–#43 (all APPROVE).
 4. **The `replies/` files cited as approval evidence are not in
    the repo.** `CLOSURE_LEDGER.md` and `GATE_E_CHECKLIST.md` cite
    `replies/ace/phase4_gates_reply_2026-11-25.txt` and
@@ -695,10 +767,18 @@ listed so the record shows they were considered and set aside.
    convention was proposed but never implemented. No in-repo
    decision to drop it or to implement it was found. The team
    needs an explicit decision before the freeze.
+   Resolved: implemented in PR #53 (merge `995f67a`) per Lumi's
+   2026-11-29 decision; Nova approve 2026-12-16, Dee agreed
+   2026-12-17.
 7. **A-8 / A-9: adopt before freeze or leave as proposals?** Both
    are Ace proposals with no approval and (A-9) no implementation.
    If the freeze requires "all pre-test amendments approved", the
    team needs an explicit adopt-or-reject decision for each.
+   Resolved: both adopted per Lumi's 2026-11-29 decisions — A-8 as
+   written (`docs/RULES.md` §7 + run guard, PR #55, merge
+   `e91813c`), A-9 as a procedural rule (`docs/RULES.md` §6,
+   PR #53, merge `995f67a`); Nova approve 2026-12-16, Dee agreed
+   2026-12-17.
 8. **The post-Ace approval rule is not recorded in the repo.**
    Per Lumi (2026-11-28), approvals from here on are Nova + Dee
    cross-review + Lumi. That rule should be written into
