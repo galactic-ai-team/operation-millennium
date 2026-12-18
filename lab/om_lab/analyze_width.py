@@ -1707,6 +1707,8 @@ def validate_reproducibility_manifest_against_stage_a(
         _, manifest = freeze.load_json_strict(manifest_path)
     except (OSError, ValueError) as exc:
         raise ValueError(f"cannot read the reproducibility manifest: {exc}") from exc
+    if not isinstance(manifest, dict):
+        raise ValueError("the reproducibility manifest is not an object")
     fingerprint = _fingerprint_from_stage_a(stage_a, stage_a_path)
     problems: list[str] = []
     if manifest.get("source_sha256") != stage_a["source_sha256"]:
