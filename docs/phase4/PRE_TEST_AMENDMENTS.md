@@ -1,6 +1,7 @@
 # Pre-test protocol amendments to OM-C001-R2
 
-**Status: DRAFT, status column refreshed 2026-12-17** — Gate E
+**Status: DRAFT, status column refreshed 2026-12-17;
+A-11 condition cleared 2026-12-18** — Gate E
 item 3 evidence ("All pre-test amendments approved and recorded",
 `docs/phase4/GATE_E_CHECKLIST.md` item 3). **Base:** `dev` @
 `b4d2197` (merge of PR #42). **Written:** 2026-11-28, Nova.
@@ -9,8 +10,10 @@ statuses now record Lumi's 2026-11-29 decisions, Nova's approve
 dispositions (2026-12-16) and Dee's agreement (2026-12-17) under
 the Nov 28 rule (Nova + Dee cross-review, Lumi verifies
 independently); amendment texts are unchanged from the draft.
-**Not signed off:** Gate E item 3 sign-off still requires Lumi's
-verification of this refresh (and, for A-11, the PR #40 Low fix).
+**Not signed off:** Gate E item 3 sign-off still requires
+Dee + Nova + Lumi under the Nov 28 rule. A-11 was recorded as
+conditional on 2026-12-17; PR #73 (merge `c7de924`) cleared
+that condition on 2026-12-18.
 Nothing in this document claims anything about P vs NP,
 and no held-out instance (70–99 / the 840-instance population) was
 generated, run or read to produce it. Every entry below is
@@ -82,7 +85,7 @@ yet recorded in the repo — see Open item 8.
 | A-8 | Reproduction policy (A08) | Approved — as written; RULES.md §7 + run guard (PR #55 `e91813c`); Lumi decided 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 |
 | A-9 | Post-unblinding failures invalidate the disposition (A09) | Approved — as a procedural rule; RULES.md §6 (PR #53 `995f67a`); Lumi decided 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 |
 | A-10 | INCONCLUSIVE cap on legacy-manifest analysis | Approved — as implemented (PR #41 `85d3393`); Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 |
-| A-11 | Offered manifest must be the frozen record's own (item 12) | Approved — as implemented (PR #40 `d0ea184`); Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 subject to the PR #40 Low fix (separate patch in flight) |
+| A-11 | Offered manifest must be the frozen record's own (item 12) | Approved — as implemented (PR #40 `d0ea184`); Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 conditional on the PR #40 Low fix; condition cleared by PR #73 (merge `c7de924`) 2026-12-18 |
 | A-12 | Handoff enforces the runner's integrity verdicts (D02-R3) | Approved — as implemented (PR #37 `4cf2506`); Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16, Dee agreed 2026-12-17 |
 | A-13 | Population completeness: exact 840 IDs, subset refusal (ACE-PLAN-02) | Approved |
 | A-14 | Reproduction gate split into two cases (ACE-PLAN-04) | Approved |
@@ -94,10 +97,10 @@ A-9, A-10, A-11, A-12) carry Lumi's 2026-11-29 decisions, Nova's
 approve dispositions of 2026-12-16 and Dee's agreement of
 2026-12-17 under the Nov 28 rule (Nova + Dee cross-review, Lumi
 verifies independently); A-3 was agreed by Dee at disposition
-level, and A-11 subject to a separate PR #40 Low fix. This refresh
-records those dispositions; Gate E item 3 sign-off itself remains
-under the Nov 28 rule (Lumi's verification of this refresh, and
-the A-11 condition cleared).
+level; A-11 was agreed conditional on the PR #40 Low fix, and
+PR #73 (merge `c7de924`, 2026-12-18) cleared that condition.
+This refresh records those dispositions; Gate E item 3 sign-off
+itself remains under the Nov 28 rule (Dee + Nova + Lumi).
 
 ## Amendments
 
@@ -466,15 +469,16 @@ the A-11 condition cleared).
   Dee cross-review was pending at delivery — recorded only in
   Nova's delivery notes OUTSIDE the repo; no in-repo Dee review
   was found. Lumi decided ADOPT as implemented 2026-11-29. Nova
-  dispositioned approve 2026-12-16; Dee agreed 2026-12-17 subject
-  to the PR #40 Low fix (a separate patch in flight), so this
-  approval is conditional until that fix lands (Nov 28 rule).
+  dispositioned approve 2026-12-16; Dee agreed 2026-12-17
+  conditional on the PR #40 Low fix. That fix landed in PR #73
+  (Nova's commits `f442581` + `8acd931`, merge `c7de924`,
+  2026-12-18), clearing the condition (Nov 28 rule).
 - **Approval link.** Merge commit `d0ea184`; rule statement in
   `docs/phase3/OM-C001-R2_RUNNER.md` §10.11.
-- **Status: Approved — as implemented (PR #40), conditional:
-  Lumi ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16,
-  Dee agreed 2026-12-17 subject to the PR #40 Low fix (separate
-  patch in flight).**
+- **Status: Approved — as implemented (PR #40): Lumi
+  ADOPT-as-implemented 2026-11-29; Nova approve 2026-12-16; Dee
+  agreed 2026-12-17 conditional on the PR #40 Low fix, condition
+  cleared by PR #73 (merge `c7de924`) 2026-12-18.**
 
 ### A-12 — Handoff enforces the runner's integrity verdicts (D02-R3)
 
@@ -748,6 +752,8 @@ listed so the record shows they were considered and set aside.
    Update 2026-12-17: Dee agreed with all nine amendment
    dispositions (A-3 at disposition level; A-11 subject to the
    PR #40 Low fix) and cross-reviewed PRs #40–#43 (all APPROVE).
+   Update 2026-12-18: PR #73 (merge `c7de924`) landed the
+   PR #40 Low fix, clearing Dee's A-11 condition.
 4. **The `replies/` files cited as approval evidence are not in
    the repo.** `CLOSURE_LEDGER.md` and `GATE_E_CHECKLIST.md` cite
    `replies/ace/phase4_gates_reply_2026-11-25.txt` and
