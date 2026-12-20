@@ -64,8 +64,10 @@ Before any **Conjecture** is promoted or any **Proved** claim is merged into `de
 
 ## 6. Post-unblinding rule (A-9)
 
-**Status: PROPOSED (Nova), per Lumi's decision 2026-11-29. Dee
-cross-review pending. This rule is recorded here as the operative
+**Status: Approved as a procedural rule — Lumi's decision
+2026-11-29; Nova approve 2026-12-16; Dee agreed 2026-12-17
+(Nov 28 rule: Nova + Dee cross-review, Lumi verifies
+independently). This rule is recorded here as the operative
 protocol text; the frozen preregistration
 (`docs/phase3/DISCOVERY_ROUND_01.md`) is unchanged.**
 
@@ -95,8 +97,10 @@ is not this rule.
 
 ## 7. Reproduction policy (A-8)
 
-**Status: PROPOSED (Nova), per Lumi's decision 2026-11-29. Dee
-cross-review pending. This rule is recorded here as the operative
+**Status: Approved as written — Lumi's decision 2026-11-29;
+Nova approve 2026-12-16; Dee agreed 2026-12-17 (Nov 28 rule:
+Nova + Dee cross-review, Lumi verifies independently). This rule
+is recorded here as the operative
 protocol text; the frozen preregistration
 (`docs/phase3/DISCOVERY_ROUND_01.md`) is unchanged.**
 
