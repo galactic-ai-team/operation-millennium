@@ -55,6 +55,9 @@ difference from the values below means the frozen paths changed
 again: STOP and re-run the impact check (e14g-style) before
 building. The two source hashes that moved in e14f must match
 their **new** values below — they must not move again.
+(Three sources have since moved in reviewed PRs; see the
+2026-12-21 addendum below for the current values Step 1
+compares against.)
 
 Source hashes (`wx.source_hashes()`, 9 files):
 
@@ -101,6 +104,45 @@ The environment pins are the 19 sha256-pinned dependencies in
 path, so the Step 1 clean-tree check covers it. The seed-manifest
 hash is pinned by Stage A and re-checked by `verify_stage_a`
 against the running code; it was not part of the e14g comparison.
+
+## Hash refresh addendum (2026-12-21, at `dev` @ `61e3a95`)
+
+The e14g table above is the record at `05fffc0` and is kept as
+history. Three frozen sources have legitimately moved since,
+each in reviewed PRs. Step 1 comparisons at the execution
+commit use the values in this addendum. Nova recomputed every
+value below at `dev` @ `61e3a95` on 2026-12-21; Lumi
+independently recomputed `analyze_width.py` to the same value.
+[Empirical Observation]
+
+Source hashes (`wx.source_hashes()`, 9 files) at `61e3a95`:
+
+| File | SHA-256 | vs e14g record |
+|------|---------|----------------|
+| `analyze_width.py` | `dc6e5a07d49144a8dc45ec2786a2eea063b3e626d301ab48a7eac433494e964c` | moved (e14t/e14u, A-5 I32, PR #65, PR #73) |
+| `certify.py` | `9e74fa98cd34c9ca016ec3cd242ff60255de60ec2441ffb0a38f3fd124547843` | unchanged |
+| `features.py` | `cdd709ecb35a99ccd73730ff0e6ab9b013c5949c4381ea4cec40843069012b0a` | unchanged |
+| `freeze.py` | `55d5bfb78ca1a498a33bd894370bcd4c04f0f7cfca5fa9a62811bd1268ca2373` | moved (e14h ancestry guard) |
+| `generators.py` | `e917be5a5f540dd77d46a07639e7ee4469372d4a157028783d9e4dd1d5dc8d6e` | unchanged |
+| `proof_check.py` | `54a43c695b03b1902d8ff5cbc1265046500be1f505c15f364b58a203433ce07f` | unchanged |
+| `solvers.py` | `22d45227b1dffdcfa3ce45cad6e18430b99b3d85646bdd90598887a74017e17e` | unchanged |
+| `width_experiment.py` | `5885d86b28e6d087923e813ca3055c08a01bacf59b5b3b03270b45be86c3d4b2` | moved (e14o A-8 run guard) |
+| `width_features.py` | `9826a3a36944754c4846dee19c110938894c4ca4dd8cd9a715eddcab3c28e54a` | unchanged |
+
+Everything else in the e14g table recomputes to the recorded
+value at `61e3a95`: all 6 function hashes, both schedule
+hashes (train `7db33862027868d9458a4e02e2c69a48663a4e5117c3dbe724d187c8e4c1a191`,
+test `573d52a6147ebab299f0ff7031d148ff96477c931a25a5c0f109f6c5ac0f4602`),
+the 3 frozen docs, `fit_fingerprint`
+`741caf421cec86344dc98d42be9a83336222fb370bffc4942fa278bb073744c8`,
+`fitted_model.json`
+`ae5de307545f2dfa1ff9c8c3ae9de494a01021db2a6d517e927e59eba3b7f2ec`,
+and the training records hash
+`0e193993bddc89a09005c5e04d04710189162a59362745a9206d0ce635e08339`
+(1,960 lines, from the retained e6-9 artifacts). The drat-trim
+build hashes are build records and were not recomputed here.
+This addendum is Gate E item 5 evidence for Dee's items 4–9
+cross-review; item 5 remains not signed off.
 
 ## Step 1 — Item 5: frozen-paths clean-tree check
 
