@@ -144,6 +144,20 @@ build hashes are build records and were not recomputed here.
 This addendum is Gate E item 5 evidence for Dee's items 4–9
 cross-review; item 5 remains not signed off.
 
+## Execution-commit addendum (2026-12-28, coordinator decision by Lumi)
+
+Execution commit: 46f6afd (dev, PR #76 merge). This commit contains 05fffc0 and is the commit at which Step 1 is run. Later docs-only commits (PR #77 and the item 5 recording commit) do not change any frozen path; the frozen-source hashes in the 2026-12-21 addendum were rechecked at this commit. The execution commit is not the recording commit; the recording commit is identified by this note.
+
+Nova ran Step 1 at `46f6afd` on 2026-12-28 in a clean checkout:
+`head: 46f6afd9648b40387e53795ab0d854f38ac030c3`,
+`tree_clean: True`, `dirty: []`, `available: True`; all 9 source
+hashes match the 2026-12-21 addendum, all 6 function hashes, both
+schedule hashes, the 3 frozen docs, `fit_fingerprint`
+`741caf42…44c8` and beta 0.016669187716168814 recompute to the
+recorded values. [Empirical Observation] Item 5 remains not
+signed off until Dee's review and Lumi's formal Step 1
+verification are recorded.
+
 ## Step 1 — Item 5: frozen-paths clean-tree check
 
 **Who runs it:** Nova or Lumi (read-only; either may run it).
